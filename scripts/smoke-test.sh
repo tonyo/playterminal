@@ -62,6 +62,9 @@ check "$asset is 200 and cached for good" \
     test "$(status) $(header Cache-Control)" = "200 max-age=315360000"
 check "$asset has the security headers" test "$(header X-Frame-Options)" = SAMEORIGIN
 
+get /robots.txt
+check "/robots.txt keeps crawlers out of /v86/" grep -qx "Disallow: /v86/" "$TMP/b"
+
 get /licenses/xterm.txt
 check "/licenses/xterm.txt is text" test "$(header Content-Type)" = "text/plain; charset=utf-8"
 

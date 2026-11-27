@@ -1,0 +1,4 @@
+# The VM files (emulator, VM Image, the 22 MB Snapshot) are only fetched when a visitor
+# presses Play; crawlers have no use for them.
+User-agent: *
+Disallow: /v86/

@@ -76,3 +76,8 @@ test('pages load nothing from other sites, and every local link resolves', () =>
     }
   }
 });
+
+test('robots.txt keeps crawlers out of the VM files', () => {
+  const robots = readFileSync(path.join(dist, 'robots.txt'), 'utf8');
+  assert.match(robots, /^User-agent: \*\nDisallow: \/v86\/$/m);
+});
