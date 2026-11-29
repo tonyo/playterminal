@@ -1,7 +1,7 @@
 //go:build js && wasm
 
-// The VM's HTTPS, for Playgrounds with network = "fetch" (see intercept.mjs, which loads this
-// module). v86's fetch backend only handles plain HTTP on port 80; this module terminates the
+// The VM's HTTPS, for Playgrounds with network = "fetch" (see intercept.mjs, and worker.mjs,
+// which runs this module in a Worker). v86's fetch backend only handles plain HTTP on port 80; this module terminates the
 // guest's TLS connections in the page instead. A CA made when the module starts signs a
 // certificate for each host name the guest asks for (SNI), the guest trusts that CA, and each
 // decrypted HTTP request goes to a JS fetch function, its response back over TLS. CORS still
@@ -18,16 +18,20 @@
 //	ca()                       the CA certificate, PEM
 //	open(write, close, fetch)  a new guest connection; returns its id
 //	  write(Uint8Array)        bytes to send to the guest
-//	  close()                  close the guest's TCP connection
-//	  fetch(url, method, headers, body) -> Promise<Response>
+//	  close(warmUp)            close the guest's TCP connection; warmUp: it was a warm-up
+//	  fetch(url, method, headers, body)
+//	                           -> Promise<{status, statusText, headers, read}>, headers as
+//	                           [name, value] pairs, read() -> Promise<Uint8Array or null>, the
+//	                           next piece of the body or null at its end
 //	data(id, Uint8Array)       bytes from the guest
 //	eof(id)                    the guest closed its side
-//	warmUps()                  how many warm-up requests were answered
+//
+// Response bodies are streamed to the guest as they arrive, without Content-Length (fetch()
+// may have decompressed them): the guest reads until the connection closes.
 package main
 
 import (
 	"bufio"
-	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -43,7 +47,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall/js"
 	"time"
 )
@@ -52,7 +55,6 @@ import (
 const warmUpHost = "192.168.86.1"
 
 var (
-	warmUps atomic.Int32
 	caCert  *x509.Certificate
 	caKey   *ecdsa.PrivateKey
 	caPEM   string
@@ -136,6 +138,7 @@ type guestConn struct {
 	write   js.Value
 	closeFn js.Value
 	once    sync.Once
+	warmUp  bool // the connection carried a warm-up request
 }
 
 func (c *guestConn) push(b []byte) {
@@ -178,7 +181,7 @@ func (c *guestConn) Write(p []byte) (int, error) {
 }
 
 func (c *guestConn) Close() error {
-	c.once.Do(func() { c.closeFn.Invoke() })
+	c.once.Do(func() { c.closeFn.Invoke(c.warmUp) })
 	return nil
 }
 
@@ -256,7 +259,7 @@ func handle(conn *guestConn, fetch js.Value) {
 		host = sni
 	}
 	if host == warmUpHost {
-		warmUps.Add(1)
+		conn.warmUp = true
 		(&http.Response{
 			StatusCode: 204, Status: "204 No Content", ProtoMajor: 1, ProtoMinor: 1,
 			Header: http.Header{}, Body: http.NoBody, Close: true,
@@ -280,40 +283,58 @@ func handle(conn *guestConn, fetch js.Value) {
 		js.CopyBytesToJS(u, b)
 		body = u
 	}
-	resp := &http.Response{Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1, Header: http.Header{}, Close: true}
-	r, err := await(fetch.Invoke(url, req.Method, headers, body))
-	var data []byte
-	if err == nil {
-		buf, e := await(r.Call("arrayBuffer"))
-		err = e
-		if err == nil {
-			u := js.Global().Get("Uint8Array").New(buf)
-			data = make([]byte, u.Length())
-			js.CopyBytesToGo(data, u)
-		}
+	resp := &http.Response{
+		Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1, Header: http.Header{}, Close: true,
 	}
+	r, err := await(fetch.Invoke(url, req.Method, headers, body))
 	if err != nil {
 		fmt.Println("playterminalTls: fetch", url, err)
+		msg := err.Error() + "\n"
 		resp.StatusCode, resp.Status = 502, "502 Fetch Error"
-		data = []byte(err.Error() + "\n")
-	} else {
-		resp.StatusCode = r.Get("status").Int()
-		resp.Status = fmt.Sprintf("%d %s", resp.StatusCode, r.Get("statusText").String())
-		cb := js.FuncOf(func(_ js.Value, a []js.Value) any {
-			if k := a[1].String(); !dropResponse[k] {
-				resp.Header.Add(k, a[0].String())
-			}
-			return nil
-		})
-		r.Get("headers").Call("forEach", cb)
-		cb.Release()
+		resp.ContentLength = int64(len(msg))
+		resp.Body = io.NopCloser(strings.NewReader(msg))
+		resp.Write(tc)
+		return
 	}
-	resp.ContentLength = int64(len(data))
-	resp.Body = io.NopCloser(bytes.NewReader(data))
+	resp.StatusCode = r.Get("status").Int()
+	resp.Status = fmt.Sprintf("%d %s", resp.StatusCode, r.Get("statusText").String())
+	h := r.Get("headers")
+	for i := 0; i < h.Length(); i++ {
+		if k := strings.ToLower(h.Index(i).Index(0).String()); !dropResponse[k] {
+			resp.Header.Add(k, h.Index(i).Index(1).String())
+		}
+	}
+	resp.ContentLength = -1 // unknown: the body ends when the connection closes
+	resp.Body = io.NopCloser(&jsBody{read: r.Get("read")})
 	if req.Method == "HEAD" {
-		resp.Body = http.NoBody
+		resp.ContentLength, resp.Body = 0, http.NoBody
 	}
-	resp.Write(tc)
+	if err := resp.Write(tc); err != nil {
+		fmt.Println("playterminalTls: response", url, err) // the guest gets it cut short
+	}
+}
+
+// jsBody is a response body read piece by piece through fetch's read() (see the JS API).
+type jsBody struct {
+	read js.Value
+	buf  []byte
+}
+
+func (b *jsBody) Read(p []byte) (int, error) {
+	for len(b.buf) == 0 {
+		v, err := await(b.read.Invoke())
+		if err != nil {
+			return 0, err
+		}
+		if v.IsNull() {
+			return 0, io.EOF
+		}
+		b.buf = make([]byte, v.Length())
+		js.CopyBytesToGo(b.buf, v)
+	}
+	n := copy(p, b.buf)
+	b.buf = b.buf[n:]
+	return n, nil
 }
 
 func must(err error) {
@@ -353,7 +374,6 @@ func main() {
 		}
 		return nil
 	}))
-	api.Set("warmUps", js.FuncOf(func(js.Value, []js.Value) any { return int(warmUps.Load()) }))
 	js.Global().Set("playterminalTls", api)
 	select {}
 }

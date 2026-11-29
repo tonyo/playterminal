@@ -11,8 +11,8 @@
 //     and exits on `exit`, with terminfo for its TERM;
 //  9. a Playground with network = "fetch", restored with v86's fetch backend and the HTTPS
 //     interceptor (tls.mjs), gets an address over DHCP, and its HTTP and HTTPS requests reach
-//     fetch() (stubbed: no internet), while its two background HTTPS warm-up requests are
-//     answered by the interceptor.
+//     fetch() (stubbed: no internet; its HTTPS response body comes in two pieces), while its
+//     two background HTTPS warm-up requests are answered by the interceptor.
 // Exits non-zero on failure.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -197,9 +197,16 @@ for (const { name, command } of networked) {
   const fetched = [];
   emulator.network_adapter.fetch = async (url, { method }) => {
     fetched.push(`${method} ${url}`);
-    return new Response(`fetched ${method} ${url}\n`, {
-      headers: { "Content-Type": "text/plain" },
+    // The body in two pieces, the second later: the interceptor streams it.
+    const pieces = [`fetched ${method} `, `${url}\n`].map((s) => new TextEncoder().encode(s));
+    const body = new ReadableStream({
+      async pull(controller) {
+        if (pieces.length === 1) await sleep(200);
+        if (pieces.length > 0) controller.enqueue(pieces.shift());
+        else controller.close();
+      },
     });
+    return new Response(body, { headers: { "Content-Type": "text/plain" } });
   };
   await sleep(500);
   const session = await shell(

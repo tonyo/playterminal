@@ -86,6 +86,7 @@ fsjson=$(grep -o 'fs-[0-9a-f]*\.json' "$TMP/b")
 snapshot=$(grep -o 'state-[0-9a-f]*\.bin\.zst' "$TMP/b")
 tlswasm=$(grep -o 'tls-[0-9a-f]*\.wasm' "$TMP/b")
 tlsglue=$(grep -o 'tls-[0-9a-f]*\.mjs' "$TMP/b")
+tlsworker=$(grep -o 'tls-worker-[0-9a-f]*\.mjs' "$TMP/b")
 
 get "/v86/$libv86" -H 'Accept-Encoding: gzip'
 check "/v86/$libv86 is JavaScript, gzipped, cached for good" \
@@ -104,6 +105,10 @@ check "/v86/$tlswasm is wasm, gzipped, cached for good" \
 
 get "/v86/$tlsglue"
 check "/v86/$tlsglue is JavaScript" \
+    test "$(status) $(header Content-Type)" = "200 application/javascript; charset=utf-8"
+
+get "/v86/$tlsworker"
+check "/v86/$tlsworker is JavaScript" \
     test "$(status) $(header Content-Type)" = "200 application/javascript; charset=utf-8"
 
 get "/v86/$seabios"

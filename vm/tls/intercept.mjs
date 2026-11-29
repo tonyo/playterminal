@@ -1,14 +1,16 @@
 // HTTPS for a VM on v86's fetch backend, which by itself only turns HTTP on port 80 into
 // fetch(). tls.wasm (main.go) terminates the guest's TLS connections to port 443 with
 // certificates from a CA it makes, and hands each decrypted request to the same fetch() the
-// backend uses; so CORS decides what the guest can read, as for HTTP.
+// backend uses; so CORS decides what the guest can read, as for HTTP. It runs in a Worker
+// (worker.mjs); this module, in the page, passes it the guest's bytes and does its fetch()
+// calls, streaming the bodies back.
 //
-//   const tls = await loadTls(tlsFiles(base), wasm);   // once per page
+//   const tls = await loadTls(tlsFiles(base));         // once per page
 //   emulator.add_listener("emulator-ready", async () => {
 //     await tls.attach(emulator);                      // before the guest opens connections
 //   });
 //
-// `wasm` is a fetch() Response (or a promise of one) in a browser, the file's bytes in node.
+// In node, pass the module's bytes too: loadTls(files, bytes). The browser Worker fetches it.
 // attach() writes the CA certificate to CA_FILE in the guest; the guest must add it to its
 // trust store (/etc/ssl/certs/ca-certificates.crt) before it makes HTTPS requests, and can then
 // warm OpenSSL up with requests to WARM_UP_URL, which never reach fetch().
@@ -19,41 +21,117 @@ export const WARM_UP_URL = "https://192.168.86.1/";
 let loaded;
 
 export function loadTls(files, wasm) {
-  loaded ??= (async () => {
-    // Go's runtime support, wasm_exec.js: a plain script that defines globalThis.Go. It also
-    // defines a stand-in globalThis.process when there is none, so don't load it into the
-    // realm libv86.js runs in (libv86 would take the page for node).
-    await import(/* @vite-ignore */ files.goRuntime);
-    const go = new globalThis.Go();
-    const source = await wasm;
-    const { instance } =
-      typeof Response !== "undefined" && source instanceof Response
-        ? await WebAssembly.instantiateStreaming(source, go.importObject)
-        : await WebAssembly.instantiate(source, go.importObject);
-    go.run(instance); // returns when the module exits, which it doesn't
-    return globalThis.playterminalTls;
-  })();
-  return loaded.then((api) => ({
-    ca: api.ca(),
-    attach: (emulator) => attach(api, emulator),
-    warmUps: () => api.warmUps(), // warm-up requests answered (see main.go)
-  }));
+  loaded ??= start(files, wasm);
+  return loaded;
 }
 
-async function attach(api, emulator) {
-  emulator.bus.register("tcp-connection", (conn) => {
-    if (conn.sport !== 443) return;
-    const id = api.open(
-      (bytes) => conn.write(bytes),
-      () => conn.close(),
-      (url, method, headers, body) =>
-        emulator.network_adapter.fetch(url, { method, headers, body: body ?? undefined }),
-    );
-    // Copy: the data may be a view of the card's buffer, from another realm.
-    conn.on("data", (data) => api.data(id, new Uint8Array(data)));
-    conn.on("shutdown", () => api.eof(id));
-    conn.on("close", () => api.eof(id));
-    conn.accept();
+// A Worker running `url`, as { post(message, transfer), listen(handler), failed(handler) }.
+async function spawn(url) {
+  if (typeof Worker !== "undefined") {
+    const worker = new Worker(url, { type: "module" });
+    return {
+      post: (message, transfer = []) => worker.postMessage(message, transfer),
+      listen: (handler) => worker.addEventListener("message", (e) => handler(e.data)),
+      failed: (handler) => worker.addEventListener("error", (e) => handler(e.message)),
+    };
+  }
+  const { Worker: NodeWorker } = await import("node:worker_threads");
+  const worker = new NodeWorker(url);
+  worker.unref(); // don't keep node running
+  return {
+    post: (message, transfer = []) => worker.postMessage(message, transfer),
+    listen: (handler) => worker.on("message", handler),
+    failed: (handler) => worker.on("error", (err) => handler(String(err?.stack ?? err))),
+  };
+}
+
+// `bytes`, or a copy of them, that owns its whole ArrayBuffer and so can be transferred: the
+// data may be a view of a larger buffer (a stream's, node's Buffer pool), from another realm.
+const own = (bytes) =>
+  bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+    ? bytes
+    : new Uint8Array(bytes);
+
+async function start(files, wasm) {
+  const worker = await spawn(files.worker);
+  const conns = new Map(); // id -> { conn, emulator }
+  let nextId = 0;
+  let warmUps = 0;
+
+  // fetch() through the connection's emulator, streaming the body to the Worker.
+  async function fetchFor(m) {
+    const { emulator } = conns.get(m.id) ?? {};
+    try {
+      if (!emulator) throw new Error("the connection is closed");
+      const opts = { method: m.method, headers: m.headers, body: m.body ?? undefined };
+      const response = await emulator.network_adapter.fetch(m.url, opts);
+      worker.post({
+        type: "head",
+        req: m.req,
+        status: response.status,
+        statusText: response.statusText,
+        headers: [...response.headers],
+      });
+      const reader = response.body?.getReader();
+      for (;;) {
+        const { done, value } = reader ? await reader.read() : { done: true };
+        if (done) break;
+        const bytes = own(value);
+        worker.post({ type: "chunk", req: m.req, bytes }, [bytes.buffer]);
+      }
+      worker.post({ type: "end", req: m.req });
+    } catch (err) {
+      worker.post({ type: "error", req: m.req, message: String(err) });
+    }
+  }
+
+  const ready = new Promise((resolve, reject) => {
+    worker.failed((message) => reject(new Error(`TLS worker: ${message}`)));
+    worker.listen((m) => {
+      switch (m.type) {
+        case "ready":
+          resolve(m.ca);
+          break;
+        case "failed":
+          reject(new Error(`TLS worker: ${m.message}`));
+          break;
+        case "write":
+          conns.get(m.id)?.conn.write(m.bytes);
+          break;
+        case "close":
+          if (m.warmUp) warmUps++;
+          conns.get(m.id)?.conn.close();
+          conns.delete(m.id);
+          break;
+        case "fetch":
+          fetchFor(m);
+          break;
+      }
+    });
   });
-  await emulator.create_file(CA_FILE, new TextEncoder().encode(api.ca()));
+  const bytes = wasm && own(wasm);
+  worker.post(
+    { type: "init", goRuntime: files.goRuntime, wasm: bytes ?? files.wasm },
+    bytes ? [bytes.buffer] : [],
+  );
+  const ca = await ready;
+
+  function attach(emulator) {
+    emulator.bus.register("tcp-connection", (conn) => {
+      if (conn.sport !== 443) return;
+      const id = ++nextId;
+      conns.set(id, { conn, emulator });
+      worker.post({ type: "open", id });
+      conn.on("data", (data) => {
+        const bytes = new Uint8Array(data); // a copy: data may be a view of the card's buffer
+        worker.post({ type: "data", id, bytes }, [bytes.buffer]);
+      });
+      conn.on("shutdown", () => worker.post({ type: "eof", id }));
+      conn.on("close", () => worker.post({ type: "eof", id }));
+      conn.accept();
+    });
+    return emulator.create_file(CA_FILE, new TextEncoder().encode(ca));
+  }
+
+  return { ca, attach, warmUps: () => warmUps }; // warm-up requests answered
 }

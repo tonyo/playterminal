@@ -13,6 +13,8 @@ const out = path.join(path.dirname(url.fileURLToPath(import.meta.url)), "../out"
 const configPath = path.join(out, "config.mjs");
 let config = readFileSync(configPath, "utf8");
 
+const literal = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const FILES = [
   { constant: "LIBV86", prefix: "libv86-", suffix: ".js" },
   { constant: "WASM", prefix: "v86-", suffix: ".wasm" },
@@ -21,6 +23,7 @@ const FILES = [
   { constant: "FS_JSON", prefix: "fs-", suffix: ".json" },
   { constant: "SNAPSHOT", prefix: "state-", suffix: ".bin.zst" },
   { constant: "TLS_GLUE", prefix: "tls-", suffix: ".mjs" },
+  { constant: "TLS_WORKER", prefix: "tls-worker-", suffix: ".mjs" },
   { constant: "GO_RUNTIME", prefix: "wasm_exec-", suffix: ".js" },
   { constant: "TLS_WASM", prefix: "tls-", suffix: ".wasm" },
 ];
@@ -37,8 +40,10 @@ for (const { constant, prefix, suffix } of FILES) {
   const stamped = `${prefix}${hash}${suffix}`;
   if (current !== stamped) renameSync(path.join(out, current), path.join(out, stamped));
   config = config.replace(line, `const ${constant} = "${stamped}";`);
+  // Only names of this exact shape: "tls-" is also the start of "tls-worker-<hash>.mjs".
+  const old = new RegExp(`^${literal(prefix)}[0-9a-f]{16}${literal(suffix)}$`);
   for (const name of readdirSync(out)) {
-    if (name !== stamped && name.startsWith(prefix) && name.endsWith(suffix)) {
+    if (name !== stamped && old.test(name)) {
       rmSync(path.join(out, name));
     }
   }

@@ -13,8 +13,10 @@ const SEABIOS = "seabios.bin";
 const VGABIOS = "vgabios.bin";
 const FS_JSON = "fs.json";
 const SNAPSHOT = "state.bin.zst";
-// HTTPS for network = "fetch" (tls/): the glue module, Go's wasm_exec.js and the module.
+// HTTPS for network = "fetch" (tls/): the glue module, its Worker, Go's wasm_exec.js and
+// the module.
 const TLS_GLUE = "tls.mjs";
+const TLS_WORKER = "tls-worker.mjs";
 const GO_RUNTIME = "wasm_exec.js";
 const TLS_WASM = "tls.wasm";
 
@@ -57,6 +59,7 @@ export function libv86Url(base) {
 export function tlsFiles(base) {
   return {
     glue: `${base}${TLS_GLUE}`,
+    worker: `${base}${TLS_WORKER}`,
     goRuntime: `${base}${GO_RUNTIME}`,
     wasm: `${base}${TLS_WASM}`,
   };

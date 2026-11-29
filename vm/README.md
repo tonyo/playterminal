@@ -44,8 +44,10 @@ v86's fetch backend turns the guest's HTTP requests on port 80 into `fetch()` ca
 page, but can't read HTTPS: the guest encrypts it. `tls/main.go`, built with Go to
 WebAssembly, terminates the guest's TLS connections to port 443 in the page instead. A CA
 made when it starts signs a certificate for each host name the guest asks for, and each
-decrypted request goes to the same `fetch()`. `tls/intercept.mjs` (served as
-`tls-<hash>.mjs`) loads it and claims the connections on v86's bus; its `attach(emulator)`
+decrypted request goes to the same `fetch()`, its response body streamed back to the guest
+as it arrives. It runs in a Worker (`tls/worker.mjs`, served as `tls-worker-<hash>.mjs`),
+off the page's main thread; `tls/intercept.mjs` (served as `tls-<hash>.mjs`) starts it,
+claims the connections on v86's bus and makes the `fetch()` calls. Its `attach(emulator)`
 also writes the CA certificate into the guest, which must then trust it (see
 `../playgrounds/README.md`). The same approach as container2wasm's fetch networking.
 
@@ -62,7 +64,7 @@ third under 1 s) by the time the user makes a request.
 | `seabios-<hash>.bin`, `vgabios-<hash>.bin` | BIOS files |
 | `fs-<hash>.json`, `rootfs-flat/` | the VM Image as v86 9p-over-HTTP (index + sha256-named zstd blobs, fetched on demand) |
 | `state-<hash>.bin.zst` | the Snapshot |
-| `tls-<hash>.mjs`, `tls-<hash>.wasm`, `wasm_exec-<hash>.js` | the HTTPS interceptor, and Go's script that runs it |
+| `tls-<hash>.mjs`, `tls-worker-<hash>.mjs`, `tls-<hash>.wasm`, `wasm_exec-<hash>.js` | the HTTPS interceptor (page glue, Worker, module), and Go's script that runs it |
 | `THIRD-PARTY.txt` | licenses and source pointers for the emulator, BIOS files, Go and every Alpine package in the VM Image (`scripts/third-party.py`, from the image's apk database) |
 | `config.mjs` | `v86Options(base)`, `snapshotUrl(base)`, `libv86Url(base)` and `tlsFiles(base)`, which name the files above; the page must use these exact options or the Snapshot won't restore |
 

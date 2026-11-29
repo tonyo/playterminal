@@ -28,10 +28,9 @@
  * connects it to v86's fetch backend: a fake router (DHCP, DNS) that turns the
  * guest's HTTP requests on port 80 into fetch() calls from the page, so CORS
  * decides what the guest can read. The window adds HTTPS on port 443 with the
- * VM's TLS interceptor (vm/tls/), which it loads into this page while the
- * Snapshot downloads: not into the emulator's iframe, where Go's runtime
- * support would confuse libv86.js. It writes its CA certificate into the
- * guest before the launch, for the Command to trust.
+ * VM's TLS interceptor (vm/tls/), which it starts while the Snapshot
+ * downloads: Go code in a Worker, off this page's main thread. It writes its
+ * CA certificate into the guest before the launch, for the Command to trust.
  *
  * Each emulator runs in its own hidden iframe, removed on close. With several
  * V86 instances created one after another in one page (v86 0.5.473), each
@@ -186,7 +185,7 @@ function createFrame(src) {
 async function loadTls(config, base) {
   const files = config.tlsFiles(base);
   const tls = await import(/* @vite-ignore */ files.glue);
-  return tls.loadTls(files, fetch(files.wasm));
+  return tls.loadTls(files);
 }
 
 // A <div> with this class, and children: elements or text.

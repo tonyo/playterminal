@@ -80,6 +80,7 @@ RUN test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; } \
 FROM vm-state AS vm-verify
 COPY --from=vm-tls /out/tls.wasm /out/wasm_exec.js out/
 COPY vm/tls/intercept.mjs out/tls.mjs
+COPY vm/tls/worker.mjs out/tls-worker.mjs
 RUN --mount=type=bind,from=vm-tls,source=/out/THIRD-PARTY.txt,target=/tmp/go-third-party.txt \
     cat /tmp/go-third-party.txt >> out/THIRD-PARTY.txt
 COPY vm/scripts/stamp.mjs scripts/
