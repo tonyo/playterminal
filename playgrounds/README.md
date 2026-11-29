@@ -7,10 +7,17 @@ the Games.
 ```toml
 name = "Linux"            # the title on the playgrounds page and the Playground's page
 command = "sh -l"         # the shell command that starts it in the VM Image
+network = "fetch"         # connect the VM's network card to v86's fetch backend (optional)
 description = """
 Markdown, shown on the Playground's page. Raw HTML is escaped.
 """
 ```
+
+Without `network` the VM has no network. With `network = "fetch"` it gets v86's fake
+router (DHCP at 192.168.86.1, DNS), and HTTP requests to port 80 become `fetch()` calls
+from the page: HTTPS when the page is HTTPS, and readable only from sites that allow CORS.
+The Command brings the network up itself: `ip link set eth0 up` (udhcpc loops forever
+on a down link), then `udhcpc`.
 
 The playgrounds page lists every Playground by name. When its Command exits, the page
 starts it again. `vm/scripts/verify.mjs` checks that every Command starts a shell that

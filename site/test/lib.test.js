@@ -46,13 +46,18 @@ test('the playground page URL is /playground/<slug>/', () => {
   assert.equal(playgroundUrl({ id: 'linux', data: { name: 'Linux' } }), '/playground/linux/');
 });
 
-test('the JS config has the name, command, refresh code and VM base', () => {
+test('the JS config has the name, command, refresh code, network and VM base', () => {
   assert.deepEqual(gameConfig(game('x', { name: 'X', command: 'x', refresh_code: 12 }), '/vm/'), {
     name: 'X',
     command: 'x',
     refreshCode: 12,
+    network: null,
     v86Base: '/vm/',
   });
+  assert.equal(
+    gameConfig(game('n', { name: 'N', command: 'sh', network: 'fetch' }), '/').network,
+    'fetch',
+  );
   assert.equal(gameConfig(robots, '/v86/').refreshCode, null);
 });
 

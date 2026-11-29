@@ -22,6 +22,7 @@ play.addEventListener('click', () => {
     name: game.name,
     command: game.command,
     refreshCode: game.refreshCode,
+    network: game.network,
     onProgress(e) {
       if (e.lengthComputable && e.total) {
         showStatus(`Loading… ${Math.floor((100 * e.loaded) / e.total)}%`, 'info');

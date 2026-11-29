@@ -32,6 +32,7 @@ const playgrounds = defineCollection({
       name: z.string().min(1),
       command: z.string().min(1),
       description: z.string().min(1),
+      network: z.enum(['fetch']).optional(),
     })
     .strict(),
 });

@@ -42,6 +42,7 @@ test('the game page has the name, the Play button and the JS config', () => {
     name: 'Robots',
     command: 'robots',
     refreshCode: null,
+    network: null,
     v86Base: '/v86/',
   });
 });
@@ -51,7 +52,7 @@ test('the playgrounds page lists every Playground, linking its page', () => {
   const names = [...html.matchAll(/<a href="\/playground\/[a-z0-9-]+\/">([^<]+)<\/a>/g)].map(
     (m) => m[1],
   );
-  assert.deepEqual(names, ['Linux']);
+  assert.deepEqual(names, ['Linux', 'Linux with HTTP']);
   for (const file of readdirSync(playgrounds).filter((f) => f.endsWith('.toml'))) {
     const slug = file.replace('.toml', '');
     assert.ok(html.includes(`href="/playground/${slug}/"`), file);
@@ -67,8 +68,17 @@ test('the Linux page has the name, the Start button and the JS config', () => {
     name: 'Linux',
     command: 'env TERM=xterm-256color sh -l',
     refreshCode: null,
+    network: null,
     v86Base: '/v86/',
   });
+});
+
+test('Linux with HTTP asks for the fetch network', () => {
+  const html = page('playground/linux-http');
+  const json = html.match(/<script id="game-config" type="application\/json">(.*?)<\/script>/)[1];
+  const config = JSON.parse(json);
+  assert.equal(config.network, 'fetch');
+  assert.match(config.command, /^ip link set eth0 up; udhcpc /);
 });
 
 test('every page links the playgrounds page from the sidebar', () => {

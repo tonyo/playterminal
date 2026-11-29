@@ -38,6 +38,7 @@ export function gameConfig(game, v86Base) {
     name: game.data.name,
     command: game.data.command,
     refreshCode: game.data.refresh_code ?? null,
+    network: game.data.network ?? null,
     v86Base,
   };
 }

@@ -23,6 +23,12 @@
  * The terminal draws with WebGL when the browser can (xterm.js's WebGL addon),
  * which keeps up with full-screen redraws better than the default DOM renderer.
  *
+ * Every v86 guest has an NE2000 network card (v86 always adds one, so the
+ * Snapshot has it too), connected to nothing. With network 'fetch' the window
+ * connects it to v86's fetch backend: a fake router (DHCP, DNS) that turns the
+ * guest's HTTP requests on port 80 into fetch() calls from the page, so CORS
+ * decides what the guest can read.
+ *
  * Each emulator runs in its own hidden iframe, removed on close. With several
  * V86 instances created one after another in one page (v86 0.5.473), each
  * new guest stalls for a while after the Snapshot is restored, and the stall
@@ -33,6 +39,10 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import '../styles/terminal-styles.css';
+
+// The network backends a Playground can ask for. The card's type must stay
+// ne2k, the card in the Snapshot.
+const NETWORKS = { fetch: { type: 'ne2k', relay_url: 'fetch' } };
 
 // The terminal's size, fixed: the size terminal games are written for.
 const ROWS = 24;
@@ -192,6 +202,7 @@ export class TerminalWindow {
    *   name         the Game's name, shown on the bar
    *   command      the Game's Command
    *   refreshCode  a key code sent after each launch, or null
+   *   network      'fetch' to connect the guest's network card, or null
    *   onProgress   download-progress events while the Snapshot loads
    *   onOpen       the window is shown and the Game launched
    *   onError      the emulator could not start (the window then closes)
@@ -241,6 +252,7 @@ export class TerminalWindow {
     const emulator = new frame.contentWindow.V86({
       ...config.v86Options(base),
       initial_state: { url: config.snapshotUrl(base) },
+      ...(this.options.network && { net_device: NETWORKS[this.options.network] }),
       disable_keyboard: true,
       disable_mouse: true,
     });

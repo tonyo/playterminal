@@ -8,7 +8,9 @@
 //  6. tetris keeps drawing with no input: its drop timer fires, so the pieces fall;
 //  7. Ctrl-D does not make adventure loop on end of input;
 //  8. every Playground's Command in ../playgrounds/*.toml starts a shell that runs a line
-//     and exits on `exit`, with terminfo for its TERM.
+//     and exits on `exit`, with terminfo for its TERM;
+//  9. a Playground with network = "fetch", restored with v86's fetch backend, gets an
+//     address over DHCP and its HTTP requests reach fetch() (stubbed: no internet).
 // Exits non-zero on failure.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -32,12 +34,19 @@ if (!existsSync(libv86Url(out))) {
   process.exit(1);
 }
 
-const emulator = new V86({ ...v86Options(out), initial_state: { url: snapshotUrl(out) } });
+// What site/src/scripts/terminal-window.js passes for network = "fetch".
+const FETCH_NETWORK = { net_device: { type: "ne2k", relay_url: "fetch" } };
 
+let emulator;
 let serial = "";
-emulator.add_listener("serial0-output-byte", (b) => {
-  serial += String.fromCharCode(b);
-});
+async function restore(extra = {}) {
+  emulator = new V86({ ...v86Options(out), initial_state: { url: snapshotUrl(out) }, ...extra });
+  serial = "";
+  emulator.add_listener("serial0-output-byte", (b) => {
+    serial += String.fromCharCode(b);
+  });
+  await new Promise((r) => emulator.add_listener("emulator-ready", r));
+}
 
 function fail(msg) {
   console.error(`FAIL: ${msg}. ttyS0 so far:`, JSON.stringify(serial));
@@ -63,7 +72,7 @@ async function launch(line, during) {
   return s.slice(0, s.indexOf(END));
 }
 
-await new Promise((r) => emulator.add_listener("emulator-ready", r));
+await restore();
 console.log(`Snapshot restored, emulator ready at ${secs()}`);
 await sleep(500);
 if (serial !== "") fail("ttyS0 not quiet after restore");
@@ -144,24 +153,56 @@ console.log(`Ctrl-D does not make adventure loop: ok at ${secs()}`);
 const playgrounds = path.join(here, "../../playgrounds");
 const shells = readdirSync(playgrounds).filter((name) => name.endsWith(".toml"));
 if (shells.length === 0) fail("no Playgrounds found in playgrounds/");
-for (const name of shells) {
-  const m = readFileSync(path.join(playgrounds, name), "utf8").match(/^command = "([^"]*)"/m);
-  if (!m) fail(`no command line in playgrounds/${name}`);
-  const session = await launch(`24 80 ${m[1]}`, async (mark) => {
+// Start a Playground's Command, type `line` at its prompt, and return its output.
+function shell(command, line, what) {
+  return launch(`24 80 ${command}`, async (mark) => {
     // BusyBox ash asks the terminal for the cursor position (ESC[6n) after the prompt; xterm.js
     // answers in the page, and ash carries on without an answer.
     await until(() => {
       const s = serial.slice(mark);
       return s.endsWith("# ") || s.endsWith("# \x1b[6n");
-    }, `the prompt of playgrounds/${name}`);
-    emulator.serial0_send(
-      "echo $((6*7)); ls /etc/terminfo/?/$TERM /usr/share/terminfo/?/$TERM 2>/dev/null | grep -q . && echo has-terminfo; exit\n",
-    );
+    }, `the prompt of ${what}`);
+    emulator.serial0_send(`${line}\n`);
   });
+}
+const networked = [];
+for (const name of shells) {
+  const toml = readFileSync(path.join(playgrounds, name), "utf8");
+  const m = toml.match(/^command = "([^"]*)"/m);
+  if (!m) fail(`no command line in playgrounds/${name}`);
+  if (/^network = "fetch"$/m.test(toml)) networked.push({ name, command: m[1] });
+  const session = await shell(
+    m[1],
+    "echo $((6*7)); ls /etc/terminfo/?/$TERM /usr/share/terminfo/?/$TERM 2>/dev/null | grep -q . && echo has-terminfo; exit",
+    `playgrounds/${name}`,
+  );
   if (!/\r\n42\r\nhas-terminfo\r\n/.test(session))
     fail(`playgrounds/${name} did not run the line: ${JSON.stringify(session)}`);
 }
 console.log(`every Playground starts a shell (${shells.join(", ")}): ok at ${secs()}`);
+
+// The fetch backend: v86's fake router answers DHCP and DNS, and turns HTTP on port 80 into
+// fetch(), stubbed here to echo the URL.
+for (const { name, command } of networked) {
+  emulator.destroy();
+  await restore(FETCH_NETWORK);
+  const fetched = [];
+  emulator.network_adapter.fetch = async (url) => {
+    fetched.push(String(url));
+    return new Response(`fetched ${url}\n`, { headers: { "Content-Type": "text/plain" } });
+  };
+  await sleep(500);
+  const session = await shell(
+    command,
+    "ip -4 addr show eth0 | grep -o 'inet [0-9.]*'; wget -qO- http://example.com/x; exit",
+    `playgrounds/${name} with the fetch backend`,
+  );
+  if (!session.includes("inet 192.168.86.100"))
+    fail(`playgrounds/${name} got no address over DHCP: ${JSON.stringify(session)}`);
+  if (!session.includes("fetched http://example.com/x") || fetched.length !== 1)
+    fail(`playgrounds/${name}: HTTP did not reach fetch(): ${JSON.stringify(session)}`);
+}
+console.log(`networked Playgrounds get DHCP and HTTP via fetch(): ok at ${secs()}`);
 
 console.log("PASS");
 emulator.destroy();
