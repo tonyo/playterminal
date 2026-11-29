@@ -1,4 +1,4 @@
-name = "Linux"
+name = "Alpine Linux"
 command = "env TERM=xterm-256color sh -l"
 description = """
 A root shell on Alpine Linux 3.21, running in your browser: nothing runs on our server, and nothing you do leaves your browser.

@@ -54,7 +54,7 @@ check "/game/robots/ is gzipped" test "$(header Content-Encoding)" = gzip
 check "/game/robots/ has its game config" grep -q 'id="game-config"' "$TMP/b"
 
 get /playgrounds/
-check "/playgrounds/ links the Linux playground" grep -q 'href="/playground/linux/"' "$TMP/b"
+check "/playgrounds/ links the Alpine Linux playground" grep -q 'href="/playground/linux/"' "$TMP/b"
 
 get /playground/linux/
 check "/playground/linux/ is 200" test "$(status)" = 200

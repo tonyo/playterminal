@@ -5,7 +5,7 @@ is the page URL (`/playground/<slug>/`). They run on the same VM Image and Snaps
 the Games.
 
 ```toml
-name = "Linux"            # the title on the playgrounds page and the Playground's page
+name = "Alpine Linux"     # the title on the playgrounds page and the Playground's page
 command = "sh -l"         # the shell command that starts it in the VM Image
 network = "fetch"         # connect the VM's network card to v86's fetch backend (optional)
 description = """

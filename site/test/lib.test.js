@@ -43,7 +43,10 @@ test('the game page URL is /game/<slug>/', () => {
 });
 
 test('the playground page URL is /playground/<slug>/', () => {
-  assert.equal(playgroundUrl({ id: 'linux', data: { name: 'Linux' } }), '/playground/linux/');
+  assert.equal(
+    playgroundUrl({ id: 'linux', data: { name: 'Alpine Linux' } }),
+    '/playground/linux/',
+  );
 });
 
 test('the JS config has the name, command, refresh code, network and VM base', () => {

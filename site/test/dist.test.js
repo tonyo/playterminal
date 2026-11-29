@@ -52,20 +52,20 @@ test('the playgrounds page lists every Playground, linking its page', () => {
   const names = [...html.matchAll(/<a href="\/playground\/[a-z0-9-]+\/">([^<]+)<\/a>/g)].map(
     (m) => m[1],
   );
-  assert.deepEqual(names, ['Linux', 'Linux with HTTP']);
+  assert.deepEqual(names, ['Alpine Linux', 'Alpine Linux with HTTP']);
   for (const file of readdirSync(playgrounds).filter((f) => f.endsWith('.toml'))) {
     const slug = file.replace('.toml', '');
     assert.ok(html.includes(`href="/playground/${slug}/"`), file);
   }
 });
 
-test('the Linux page has the name, the Start button and the JS config', () => {
+test('the Alpine Linux page has the name, the Start button and the JS config', () => {
   const html = page('playground/linux');
-  assert.ok(html.includes('<h1>Linux</h1>'));
+  assert.ok(html.includes('<h1>Alpine Linux</h1>'));
   assert.match(html, /<button id="open-terminal-btn"[^>]*>Start<\/button>/);
   const json = html.match(/<script id="game-config" type="application\/json">(.*?)<\/script>/)[1];
   assert.deepEqual(JSON.parse(json), {
-    name: 'Linux',
+    name: 'Alpine Linux',
     command: 'env TERM=xterm-256color sh -l',
     refreshCode: null,
     network: null,
@@ -73,7 +73,7 @@ test('the Linux page has the name, the Start button and the JS config', () => {
   });
 });
 
-test('Linux with HTTP asks for the fetch network', () => {
+test('Alpine Linux with HTTP asks for the fetch network', () => {
   const html = page('playground/linux-http');
   const json = html.match(/<script id="game-config" type="application\/json">(.*?)<\/script>/)[1];
   const config = JSON.parse(json);
