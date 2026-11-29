@@ -11,7 +11,8 @@
 //   });
 //
 // In node, pass the module's bytes too: loadTls(files, bytes). The browser Worker fetches it.
-// attach() writes the CA certificate to CA_FILE in the guest; the guest must add it to its
+// attach() also wraps emulator.network_adapter.fetch to drop the guest's User-Agent; replace that
+// function (a stub, say) before attach(), not after. It writes the CA certificate to CA_FILE in the guest; the guest must add it to its
 // trust store (/etc/ssl/certs/ca-certificates.crt) before it makes HTTPS requests, and can then
 // warm OpenSSL up with requests to WARM_UP_URL, which never reach fetch().
 
@@ -117,6 +118,16 @@ async function start(files, wasm) {
   const ca = await ready;
 
   function attach(emulator) {
+    // Drop the guest's User-Agent (HTTP and HTTPS both go through this fetch()): it isn't a
+    // CORS-safelisted header, so Firefox, which lets pages set it, would send a preflight that
+    // servers such as ifconfig.me answer with 405. Chromium drops it by itself.
+    const adapter = emulator.network_adapter;
+    const fetch = adapter.fetch.bind(adapter);
+    adapter.fetch = (url, opts = {}) => {
+      const headers = new Headers(opts.headers);
+      headers.delete("user-agent");
+      return fetch(url, { ...opts, headers });
+    };
     emulator.bus.register("tcp-connection", (conn) => {
       if (conn.sport !== 443) return;
       const id = ++nextId;

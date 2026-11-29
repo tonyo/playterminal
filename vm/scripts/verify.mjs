@@ -185,18 +185,19 @@ console.log(`every Playground starts a shell (${shells.join(", ")}): ok at ${sec
 
 // The fetch backend: v86's fake router answers DHCP and DNS, and turns HTTP on port 80 into
 // fetch(); tls.mjs does the same for HTTPS on port 443, once the Command has added its CA to
-// the guest's trust store. fetch() is stubbed here to echo the method and URL.
+// the guest's trust store. fetch() is stubbed here to echo the method and URL, before attach()
+// wraps it to drop the guest's User-Agent.
 const files = tlsFiles(out);
 const { loadTls } = await import(files.glue);
 const tls = await loadTls(files, readFileSync(files.wasm));
 for (const { name, command } of networked) {
   emulator.destroy();
   await restore(FETCH_NETWORK);
-  await tls.attach(emulator);
-  const warmed = tls.warmUps();
   const fetched = [];
-  emulator.network_adapter.fetch = async (url, { method }) => {
+  const agents = [];
+  emulator.network_adapter.fetch = async (url, { method, headers }) => {
     fetched.push(`${method} ${url}`);
+    if (headers.has("user-agent")) agents.push(`${method} ${url}`);
     // The body in two pieces, the second later: the interceptor streams it.
     const pieces = [`fetched ${method} `, `${url}\n`].map((s) => new TextEncoder().encode(s));
     const body = new ReadableStream({
@@ -208,6 +209,8 @@ for (const { name, command } of networked) {
     });
     return new Response(body, { headers: { "Content-Type": "text/plain" } });
   };
+  await tls.attach(emulator);
+  const warmed = tls.warmUps();
   await sleep(500);
   const session = await shell(
     command,
@@ -223,9 +226,10 @@ for (const { name, command } of networked) {
     fail(`playgrounds/${name}: HTTPS did not reach fetch(): ${JSON.stringify(session)}`);
   await until(() => tls.warmUps() - warmed === 2, `playgrounds/${name}: two warm-up requests`);
   if (fetched.length !== 2) fail(`expected 2 fetch() calls, got ${JSON.stringify(fetched)}`);
+  if (agents.length > 0) fail(`the guest's User-Agent reached fetch(): ${JSON.stringify(agents)}`);
 }
 console.log(
-  `networked Playgrounds get DHCP, HTTP and HTTPS via fetch(), and warm HTTPS up: ok at ${secs()}`,
+  `networked Playgrounds get DHCP, HTTP and HTTPS via fetch() without User-Agent, and warm HTTPS up: ok at ${secs()}`,
 );
 
 console.log("PASS");
