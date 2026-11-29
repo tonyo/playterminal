@@ -1,10 +1,11 @@
 name = "Alpine Linux with HTTP"
-command = "ip link set eth0 up; udhcpc -i eth0 -q -n -t 3 -T 1 >/dev/null 2>&1 || echo No network.; env TERM=xterm-256color sh -l"
+command = "ip link set eth0 up; udhcpc -i eth0 -q -n -t 3 -T 1 >/dev/null 2>&1 || echo No network.; ca=/etc/ssl/certs/playterminal-ca.pem; [ ! -f $ca ] || { cat $ca >> /etc/ssl/certs/ca-certificates.crt && rm $ca; }; env TERM=xterm-256color sh -l"
 network = "fetch"
 description = """
-The same shell as [Alpine Linux](/playground/linux/), with a network that speaks HTTP. Your browser makes the requests on the VM's behalf; nothing goes through our server.
+The same shell as [Alpine Linux](/playground/linux/), with a network that speaks HTTP and HTTPS. Your browser makes the requests on the VM's behalf; nothing goes through our server.
 
-- Type `http://` URLs: `wget -qO- http://ifconfig.me/ip` or `wget -qO- http://raw.githubusercontent.com/copy/v86/master/LICENSE`. Your browser fetches them over HTTPS anyway.
+- Try `wget -qO- https://ifconfig.me/ip` or `wget -qO- https://raw.githubusercontent.com/copy/v86/master/LICENSE`.
 - Only sites that allow cross-origin requests (CORS) answer, such as raw.githubusercontent.com, api.github.com and ifconfig.me; the rest give `502 Fetch Error`. Most sites, and the Alpine package mirrors, don't: `apk add` won't work.
-- HTTP only: no `https://` from inside the VM, no ssh, no ping.
+- For HTTPS, the VM trusts a certificate authority made for this window alone, which the page uses to read the VM's requests; the page then makes them over real HTTPS.
+- HTTP and HTTPS only: no ssh, no ping, no other ports.
 """

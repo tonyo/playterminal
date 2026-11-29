@@ -13,6 +13,10 @@ const SEABIOS = "seabios.bin";
 const VGABIOS = "vgabios.bin";
 const FS_JSON = "fs.json";
 const SNAPSHOT = "state.bin.zst";
+// HTTPS for network = "fetch" (tls/): the glue module, Go's wasm_exec.js and the module.
+const TLS_GLUE = "tls.mjs";
+const GO_RUNTIME = "wasm_exec.js";
+const TLS_WASM = "tls.wasm";
 
 // What image/playterminal-launcher prints on ttyS0: READY when it waits for a launch line,
 // END when the Command exits. OSC sequences, which terminals don't display. The launcher
@@ -46,4 +50,14 @@ export function snapshotUrl(base) {
 // URL/path of the emulator script that defines V86, relative to the same `base`.
 export function libv86Url(base) {
   return `${base}${LIBV86}`;
+}
+
+// URLs/paths of the HTTPS interceptor's files (tls/intercept.mjs), relative to the same
+// `base`: import `glue` and pass these to its loadTls().
+export function tlsFiles(base) {
+  return {
+    glue: `${base}${TLS_GLUE}`,
+    goRuntime: `${base}${GO_RUNTIME}`,
+    wasm: `${base}${TLS_WASM}`,
+  };
 }

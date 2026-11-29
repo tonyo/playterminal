@@ -20,7 +20,8 @@ image always carries a verified VM build.
 mise run vm:build     # build and verify in Docker, then write the result to out/
 mise run vm:verify    # restore out/'s Snapshot in node; check the launcher, `robots`,
                       # that every Command in ../games/*.toml is installed and that
-                      # every ../playgrounds/*.toml starts a shell
+                      # every ../playgrounds/*.toml starts a shell, with
+                      # HTTP and HTTPS for network = "fetch"
 ```
 
 The stages, in order:
@@ -29,12 +30,24 @@ The stages, in order:
 |---|---|
 | `guest` (`image/Dockerfile`, linux/386) | the VM Image: Alpine, the Games, the launcher |
 | `vm-image` | tars the guest's files and runs `scripts/convert-image.sh`: `fs.json`, `rootfs-flat/`, `THIRD-PARTY.txt` |
-| `vm-state` | `scripts/build-state.mjs` cold-boots it in node and saves the Snapshot; `scripts/stamp.mjs` names files by hash |
-| `vm-verify` | `scripts/verify.mjs` (also `mise run vm:verify`) |
+| `vm-state` | `scripts/build-state.mjs` cold-boots it in node and saves the Snapshot |
+| `vm-tls` (Go) | builds `tls/` to `tls.wasm`, the HTTPS interceptor (below) |
+| `vm-verify` | adds the HTTPS files, `scripts/stamp.mjs` names files by hash, then `scripts/verify.mjs` (also `mise run vm:verify`) |
 
-Only `vm-verify` reads the Games and Playgrounds, so editing their TOML doesn't rebuild the
-Snapshot. CI
-builds the whole image on every push, with the stages cached.
+Only `vm-verify` reads the Games and Playgrounds, and only `vm-tls` and `vm-verify` read
+`tls/`, so editing them doesn't rebuild the Snapshot. CI builds the whole image on every
+push, with the stages cached.
+
+## HTTPS (`tls/`)
+
+v86's fetch backend turns the guest's HTTP requests on port 80 into `fetch()` calls from the
+page, but can't read HTTPS: the guest encrypts it. `tls/main.go`, built with Go to
+WebAssembly, terminates the guest's TLS connections to port 443 in the page instead. A CA
+made when it starts signs a certificate for each host name the guest asks for, and each
+decrypted request goes to the same `fetch()`. `tls/intercept.mjs` (served as
+`tls-<hash>.mjs`) loads it and claims the connections on v86's bus; its `attach(emulator)`
+also writes the CA certificate into the guest, which must then trust it (see
+`../playgrounds/README.md`). The same approach as container2wasm's fetch networking.
 
 ## Output (`out/`)
 
@@ -44,8 +57,9 @@ builds the whole image on every push, with the stages cached.
 | `seabios-<hash>.bin`, `vgabios-<hash>.bin` | BIOS files |
 | `fs-<hash>.json`, `rootfs-flat/` | the VM Image as v86 9p-over-HTTP (index + sha256-named zstd blobs, fetched on demand) |
 | `state-<hash>.bin.zst` | the Snapshot |
-| `THIRD-PARTY.txt` | licenses and source pointers for the emulator, BIOS files and every Alpine package in the VM Image (`scripts/third-party.py`, from the image's apk database) |
-| `config.mjs` | `v86Options(base)`, `snapshotUrl(base)` and `libv86Url(base)`, which name the files above; the page must use these exact options or the Snapshot won't restore |
+| `tls-<hash>.mjs`, `tls-<hash>.wasm`, `wasm_exec-<hash>.js` | the HTTPS interceptor, and Go's script that runs it |
+| `THIRD-PARTY.txt` | licenses and source pointers for the emulator, BIOS files, Go and every Alpine package in the VM Image (`scripts/third-party.py`, from the image's apk database) |
+| `config.mjs` | `v86Options(base)`, `snapshotUrl(base)`, `libv86Url(base)` and `tlsFiles(base)`, which name the files above; the page must use these exact options or the Snapshot won't restore |
 
 Serve `out/` as static files and, in the page, load the script at `libv86Url("./out/")`
 (it defines `V86`), then:

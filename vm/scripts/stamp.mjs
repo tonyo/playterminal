@@ -20,6 +20,9 @@ const FILES = [
   { constant: "VGABIOS", prefix: "vgabios-", suffix: ".bin" },
   { constant: "FS_JSON", prefix: "fs-", suffix: ".json" },
   { constant: "SNAPSHOT", prefix: "state-", suffix: ".bin.zst" },
+  { constant: "TLS_GLUE", prefix: "tls-", suffix: ".mjs" },
+  { constant: "GO_RUNTIME", prefix: "wasm_exec-", suffix: ".js" },
+  { constant: "TLS_WASM", prefix: "tls-", suffix: ".wasm" },
 ];
 
 for (const { constant, prefix, suffix } of FILES) {

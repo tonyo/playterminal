@@ -9,8 +9,9 @@
 //  7. Ctrl-D does not make adventure loop on end of input;
 //  8. every Playground's Command in ../playgrounds/*.toml starts a shell that runs a line
 //     and exits on `exit`, with terminfo for its TERM;
-//  9. a Playground with network = "fetch", restored with v86's fetch backend, gets an
-//     address over DHCP and its HTTP requests reach fetch() (stubbed: no internet).
+//  9. a Playground with network = "fetch", restored with v86's fetch backend and the HTTPS
+//     interceptor (tls.mjs), gets an address over DHCP, and its HTTP and HTTPS requests reach
+//     fetch() (stubbed: no internet).
 // Exits non-zero on failure.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -19,7 +20,7 @@ import { V86 } from "v86";
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
 const out = `${path.join(here, "../out")}/`;
-const { v86Options, snapshotUrl, libv86Url, READY, END } = await import(
+const { v86Options, snapshotUrl, libv86Url, tlsFiles, READY, END } = await import(
   path.join(out, "config.mjs")
 );
 
@@ -182,27 +183,38 @@ for (const name of shells) {
 console.log(`every Playground starts a shell (${shells.join(", ")}): ok at ${secs()}`);
 
 // The fetch backend: v86's fake router answers DHCP and DNS, and turns HTTP on port 80 into
-// fetch(), stubbed here to echo the URL.
+// fetch(); tls.mjs does the same for HTTPS on port 443, once the Command has added its CA to
+// the guest's trust store. fetch() is stubbed here to echo the method and URL.
+const files = tlsFiles(out);
+const { loadTls } = await import(files.glue);
+const tls = await loadTls(files, readFileSync(files.wasm));
 for (const { name, command } of networked) {
   emulator.destroy();
   await restore(FETCH_NETWORK);
+  await tls.attach(emulator);
   const fetched = [];
-  emulator.network_adapter.fetch = async (url) => {
-    fetched.push(String(url));
-    return new Response(`fetched ${url}\n`, { headers: { "Content-Type": "text/plain" } });
+  emulator.network_adapter.fetch = async (url, { method }) => {
+    fetched.push(`${method} ${url}`);
+    return new Response(`fetched ${method} ${url}\n`, {
+      headers: { "Content-Type": "text/plain" },
+    });
   };
   await sleep(500);
   const session = await shell(
     command,
-    "ip -4 addr show eth0 | grep -o 'inet [0-9.]*'; wget -qO- http://example.com/x; exit",
+    "ip -4 addr show eth0 | grep -o 'inet [0-9.]*'; wget -qO- http://example.com/x; " +
+      "wget -qO- --post-data=a=1 https://example.com/y; exit",
     `playgrounds/${name} with the fetch backend`,
   );
   if (!session.includes("inet 192.168.86.100"))
     fail(`playgrounds/${name} got no address over DHCP: ${JSON.stringify(session)}`);
-  if (!session.includes("fetched http://example.com/x") || fetched.length !== 1)
+  if (!session.includes("fetched GET http://example.com/x"))
     fail(`playgrounds/${name}: HTTP did not reach fetch(): ${JSON.stringify(session)}`);
+  if (!session.includes("fetched POST https://example.com/y"))
+    fail(`playgrounds/${name}: HTTPS did not reach fetch(): ${JSON.stringify(session)}`);
+  if (fetched.length !== 2) fail(`expected 2 fetch() calls, got ${JSON.stringify(fetched)}`);
 }
-console.log(`networked Playgrounds get DHCP and HTTP via fetch(): ok at ${secs()}`);
+console.log(`networked Playgrounds get DHCP, HTTP and HTTPS via fetch(): ok at ${secs()}`);
 
 console.log("PASS");
 emulator.destroy();

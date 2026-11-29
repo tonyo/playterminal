@@ -10,6 +10,7 @@
 
 ARG NODE_IMAGE=node:24.22.3-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
 ARG PYTHON_IMAGE=python:3.14.10-slim@sha256:22eafb370920ad8b429e0aec3fff433e0669968519f5d60469d83729c138b28b
+ARG GO_IMAGE=golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280
 ARG NGINX_IMAGE=nginx:1.30.7-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3
 
 FROM ${NODE_IMAGE} AS node
@@ -49,18 +50,40 @@ RUN --mount=type=bind,from=guest,target=/guest \
     && scripts/convert-image.sh /tmp/rootfs.tar upstream node_modules/v86/LICENSE out \
     && rm /tmp/rootfs.tar
 
-# Cold-boot in node (about 2 minutes), save the Snapshot, name it and fs.json by content hash.
+# Cold-boot in node (about 2 minutes) and save the Snapshot.
 FROM vm-image AS vm-state
 COPY vm/config.mjs ./
-COPY vm/scripts/build-state.mjs vm/scripts/stamp.mjs scripts/
+COPY vm/scripts/build-state.mjs scripts/
 RUN cp node_modules/v86/build/libv86.js node_modules/v86/build/v86.wasm \
        upstream/seabios.bin upstream/vgabios.bin config.mjs out/ \
-    && node scripts/build-state.mjs \
-    && node scripts/stamp.mjs
+    && node scripts/build-state.mjs
 
-# Restore the Snapshot and check the launcher, robots, every Game's Command and every
-# Playground.
+# HTTPS for network = "fetch" (vm/tls/): the TLS interceptor as WebAssembly, Go's
+# wasm_exec.js to run it, and Go's license for THIRD-PARTY.txt.
+FROM ${GO_IMAGE} AS vm-tls
+WORKDIR /src/tls
+COPY vm/tls/go.mod vm/tls/main.go ./
+ENV GOOS=js GOARCH=wasm CGO_ENABLED=0
+RUN test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; } \
+    && go vet . \
+    && go build -trimpath -buildvcs=false -ldflags='-s -w' -o /out/tls.wasm . \
+    && cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" /out/ \
+    && { printf '\n\n6. HTTPS for the network (tls.wasm, wasm_exec.js)\n'; \
+         printf -- '--------------------------------------------------\n\n'; \
+         printf 'tls.wasm is built from vm/tls/ in the repository above (MIT) with %s,\n' "$(go version | cut -d' ' -f3)"; \
+         printf 'and holds the Go runtime and standard library; wasm_exec.js is from Go.\n'; \
+         printf 'Source: https://go.dev/dl/\nLicense: BSD-3-Clause\n\n'; \
+         cat "$(go env GOROOT)/LICENSE"; } > /out/THIRD-PARTY.txt
+
+# Add the HTTPS files, name the files config.mjs names by content hash, restore the Snapshot
+# and check the launcher, robots, every Game's Command and every Playground, HTTPS included.
 FROM vm-state AS vm-verify
+COPY --from=vm-tls /out/tls.wasm /out/wasm_exec.js out/
+COPY vm/tls/intercept.mjs out/tls.mjs
+RUN --mount=type=bind,from=vm-tls,source=/out/THIRD-PARTY.txt,target=/tmp/go-third-party.txt \
+    cat /tmp/go-third-party.txt >> out/THIRD-PARTY.txt
+COPY vm/scripts/stamp.mjs scripts/
+RUN node scripts/stamp.mjs
 COPY games/*.toml /src/games/
 COPY playgrounds/*.toml /src/playgrounds/
 COPY vm/scripts/verify.mjs scripts/

@@ -84,6 +84,8 @@ wasm=$(grep -o '"v86-[0-9a-f]*\.wasm' "$TMP/b" | tr -d '"')
 seabios=$(grep -o 'seabios-[0-9a-f]*\.bin' "$TMP/b")
 fsjson=$(grep -o 'fs-[0-9a-f]*\.json' "$TMP/b")
 snapshot=$(grep -o 'state-[0-9a-f]*\.bin\.zst' "$TMP/b")
+tlswasm=$(grep -o 'tls-[0-9a-f]*\.wasm' "$TMP/b")
+tlsglue=$(grep -o 'tls-[0-9a-f]*\.mjs' "$TMP/b")
 
 get "/v86/$libv86" -H 'Accept-Encoding: gzip'
 check "/v86/$libv86 is JavaScript, gzipped, cached for good" \
@@ -94,6 +96,15 @@ get "/v86/$wasm" -H 'Accept-Encoding: gzip'
 check "/v86/$wasm is wasm, gzipped, cached for good" \
     test "$(header Content-Type) $(header Content-Encoding) $(header Cache-Control)" \
     = "application/wasm gzip max-age=315360000"
+
+get "/v86/$tlswasm" -H 'Accept-Encoding: gzip'
+check "/v86/$tlswasm is wasm, gzipped, cached for good" \
+    test "$(header Content-Type) $(header Content-Encoding) $(header Cache-Control)" \
+    = "application/wasm gzip max-age=315360000"
+
+get "/v86/$tlsglue"
+check "/v86/$tlsglue is JavaScript" \
+    test "$(status) $(header Content-Type)" = "200 application/javascript; charset=utf-8"
 
 get "/v86/$seabios"
 check "/v86/$seabios is 200 and cached for good" \

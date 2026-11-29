@@ -27,7 +27,11 @@
  * Snapshot has it too), connected to nothing. With network 'fetch' the window
  * connects it to v86's fetch backend: a fake router (DHCP, DNS) that turns the
  * guest's HTTP requests on port 80 into fetch() calls from the page, so CORS
- * decides what the guest can read.
+ * decides what the guest can read. The window adds HTTPS on port 443 with the
+ * VM's TLS interceptor (vm/tls/), which it loads into this page while the
+ * Snapshot downloads: not into the emulator's iframe, where Go's runtime
+ * support would confuse libv86.js. It writes its CA certificate into the
+ * guest before the launch, for the Command to trust.
  *
  * Each emulator runs in its own hidden iframe, removed on close. With several
  * V86 instances created one after another in one page (v86 0.5.473), each
@@ -178,6 +182,13 @@ function createFrame(src) {
   });
 }
 
+// The TLS interceptor for the fetch network: { ca, attach(emulator) }.
+async function loadTls(config, base) {
+  const files = config.tlsFiles(base);
+  const tls = await import(/* @vite-ignore */ files.glue);
+  return tls.loadTls(files, fetch(files.wasm));
+}
+
 // A <div> with this class, and children: elements or text.
 function div(className, children) {
   const el = document.createElement('div');
@@ -238,6 +249,8 @@ export class TerminalWindow {
     const base = this.options.base;
     // config.mjs names the emulator files: they are named by content hash.
     const config = await import(/* @vite-ignore */ `${base}config.mjs`);
+    const tls = this.options.network === 'fetch' ? loadTls(config, base) : null;
+    tls?.catch(() => {}); // ready() reports its failure
     // xterm.js measures the font when the terminal opens: have it loaded by then.
     const [frame] = await Promise.all([
       createFrame(config.libv86Url(base)),
@@ -262,7 +275,19 @@ export class TerminalWindow {
     emulator.add_listener('serial0-output-byte', (byte) => this.output(String.fromCharCode(byte)));
     // Open outside v86's callback: an error in the page's code must not abort the
     // emulator's start (autostart runs after this event).
-    emulator.add_listener('emulator-ready', () => setTimeout(() => this.open(), 0));
+    emulator.add_listener('emulator-ready', () =>
+      setTimeout(() => this.ready(tls).catch((err) => this.fail(err)), 0),
+    );
+  }
+
+  // The Snapshot is restored: attach the TLS interceptor, if any, then open the window.
+  async ready(tls) {
+    if (tls) {
+      const interceptor = await tls;
+      if (this.closed) return;
+      await interceptor.attach(this.emulator);
+    }
+    this.open();
   }
 
   open() {
