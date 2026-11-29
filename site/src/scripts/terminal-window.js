@@ -1,5 +1,5 @@
 /**
- * TerminalWindow: the window a Game plays in.
+ * TerminalWindow: the window a Game (or a Playground) runs in.
  *
  * It restores a v86 emulator from the Snapshot and shows the guest's serial
  * port (ttyS0) in an xterm.js terminal, which v86's own xterm.js adapter

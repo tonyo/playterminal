@@ -53,6 +53,13 @@ check "/game/robots/ is 200" test "$(status)" = 200
 check "/game/robots/ is gzipped" test "$(header Content-Encoding)" = gzip
 check "/game/robots/ has its game config" grep -q 'id="game-config"' "$TMP/b"
 
+get /playgrounds/
+check "/playgrounds/ links the Linux playground" grep -q 'href="/playground/linux/"' "$TMP/b"
+
+get /playground/linux/
+check "/playground/linux/ is 200" test "$(status)" = 200
+check "/playground/linux/ has its config" grep -q 'id="game-config"' "$TMP/b"
+
 get /game/pong/
 check "/game/pong/ is 404" test "$(status)" = 404
 check "/game/pong/ shows the 404 page" grep -q 'Not found' "$TMP/b"

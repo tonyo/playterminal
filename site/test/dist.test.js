@@ -1,4 +1,4 @@
-// The built site in dist/ (run `npm run build` first), with the real Games.
+// The built site in dist/ (run `npm run build` first), with the real Games and Playgrounds.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(here, '../dist');
 const library = path.join(here, '../../games');
+const playgrounds = path.join(here, '../../playgrounds');
 
 if (!existsSync(path.join(dist, 'index.html'))) {
   throw new Error('dist/ is missing: run `npm run build` first');
@@ -35,7 +36,7 @@ test('every Game in the library has a page, listed or not', () => {
 test('the game page has the name, the Play button and the JS config', () => {
   const html = page('game/robots');
   assert.ok(html.includes('<h1>Robots</h1>'));
-  assert.ok(html.includes('id="open-terminal-btn"'));
+  assert.match(html, /<button id="open-terminal-btn"[^>]*>Play<\/button>/);
   const json = html.match(/<script id="game-config" type="application\/json">(.*?)<\/script>/)[1];
   assert.deepEqual(JSON.parse(json), {
     name: 'Robots',
@@ -43,6 +44,37 @@ test('the game page has the name, the Play button and the JS config', () => {
     refreshCode: null,
     v86Base: '/v86/',
   });
+});
+
+test('the playgrounds page lists every Playground, linking its page', () => {
+  const html = page('playgrounds');
+  const names = [...html.matchAll(/<a href="\/playground\/[a-z0-9-]+\/">([^<]+)<\/a>/g)].map(
+    (m) => m[1],
+  );
+  assert.deepEqual(names, ['Linux']);
+  for (const file of readdirSync(playgrounds).filter((f) => f.endsWith('.toml'))) {
+    const slug = file.replace('.toml', '');
+    assert.ok(html.includes(`href="/playground/${slug}/"`), file);
+  }
+});
+
+test('the Linux page has the name, the Start button and the JS config', () => {
+  const html = page('playground/linux');
+  assert.ok(html.includes('<h1>Linux</h1>'));
+  assert.match(html, /<button id="open-terminal-btn"[^>]*>Start<\/button>/);
+  const json = html.match(/<script id="game-config" type="application\/json">(.*?)<\/script>/)[1];
+  assert.deepEqual(JSON.parse(json), {
+    name: 'Linux',
+    command: 'env TERM=xterm-256color sh -l',
+    refreshCode: null,
+    v86Base: '/v86/',
+  });
+});
+
+test('every page links the playgrounds page from the sidebar', () => {
+  for (const url of ['', 'games', 'game/robots', 'playground/linux']) {
+    assert.ok(page(url).includes('<a href="/playgrounds/">Playgrounds</a>'), url || '/');
+  }
 });
 
 test('the licenses page links the VM third-party list and the license files', () => {

@@ -1,4 +1,5 @@
-// The game page: Play opens a TerminalWindow on the Game in #game-config.
+// A Game's or Playground's page: the button opens a TerminalWindow on the Command in
+// #game-config.
 import { TerminalWindow } from './terminal-window.js';
 
 const game = JSON.parse(document.getElementById('game-config').textContent);
@@ -15,7 +16,7 @@ function showStatus(text, kind) {
 play.addEventListener('click', () => {
   play.disabled = true;
   document.body.style.cursor = 'progress';
-  showStatus('Loading the game…', 'info');
+  showStatus('Loading…', 'info');
   new TerminalWindow({
     base: game.v86Base,
     name: game.name,
@@ -23,7 +24,7 @@ play.addEventListener('click', () => {
     refreshCode: game.refreshCode,
     onProgress(e) {
       if (e.lengthComputable && e.total) {
-        showStatus(`Loading the game… ${Math.floor((100 * e.loaded) / e.total)}%`, 'info');
+        showStatus(`Loading… ${Math.floor((100 * e.loaded) / e.total)}%`, 'info');
       }
     },
     onOpen() {

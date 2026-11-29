@@ -6,7 +6,9 @@
 //     next line;
 //  5. every Game's Command in ../games/*.toml is installed;
 //  6. tetris keeps drawing with no input: its drop timer fires, so the pieces fall;
-//  7. Ctrl-D does not make adventure loop on end of input.
+//  7. Ctrl-D does not make adventure loop on end of input;
+//  8. every Playground's Command in ../playgrounds/*.toml starts a shell that runs a line
+//     and exits on `exit`, with terminfo for its TERM.
 // Exits non-zero on failure.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -136,6 +138,30 @@ await launch(`24 80 ${adventure.match(/^command = "([^"]*)"/m)[1]}`, async (mark
   emulator.serial0_send("\x03");
 });
 console.log(`Ctrl-D does not make adventure loop: ok at ${secs()}`);
+
+// A Playground's Command starts an interactive shell, with a TERM the VM Image has terminfo
+// for. The arithmetic shows the shell ran the line: its echo has "6*7", not "42".
+const playgrounds = path.join(here, "../../playgrounds");
+const shells = readdirSync(playgrounds).filter((name) => name.endsWith(".toml"));
+if (shells.length === 0) fail("no Playgrounds found in playgrounds/");
+for (const name of shells) {
+  const m = readFileSync(path.join(playgrounds, name), "utf8").match(/^command = "([^"]*)"/m);
+  if (!m) fail(`no command line in playgrounds/${name}`);
+  const session = await launch(`24 80 ${m[1]}`, async (mark) => {
+    // BusyBox ash asks the terminal for the cursor position (ESC[6n) after the prompt; xterm.js
+    // answers in the page, and ash carries on without an answer.
+    await until(() => {
+      const s = serial.slice(mark);
+      return s.endsWith("# ") || s.endsWith("# \x1b[6n");
+    }, `the prompt of playgrounds/${name}`);
+    emulator.serial0_send(
+      "echo $((6*7)); ls /etc/terminfo/?/$TERM /usr/share/terminfo/?/$TERM 2>/dev/null | grep -q . && echo has-terminfo; exit\n",
+    );
+  });
+  if (!/\r\n42\r\nhas-terminfo\r\n/.test(session))
+    fail(`playgrounds/${name} did not run the line: ${JSON.stringify(session)}`);
+}
+console.log(`every Playground starts a shell (${shells.join(", ")}): ok at ${secs()}`);
 
 console.log("PASS");
 emulator.destroy();

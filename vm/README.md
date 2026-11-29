@@ -18,8 +18,9 @@ image always carries a verified VM build.
 
 ```sh
 mise run vm:build     # build and verify in Docker, then write the result to out/
-mise run vm:verify    # restore out/'s Snapshot in node; check the launcher, `robots`
-                      # and that every Command in ../games/*.toml is installed
+mise run vm:verify    # restore out/'s Snapshot in node; check the launcher, `robots`,
+                      # that every Command in ../games/*.toml is installed and that
+                      # every ../playgrounds/*.toml starts a shell
 ```
 
 The stages, in order:
@@ -31,7 +32,8 @@ The stages, in order:
 | `vm-state` | `scripts/build-state.mjs` cold-boots it in node and saves the Snapshot; `scripts/stamp.mjs` names files by hash |
 | `vm-verify` | `scripts/verify.mjs` (also `mise run vm:verify`) |
 
-Only `vm-verify` reads the Games, so editing a Game's TOML doesn't rebuild the Snapshot. CI
+Only `vm-verify` reads the Games and Playgrounds, so editing their TOML doesn't rebuild the
+Snapshot. CI
 builds the whole image on every push, with the stages cached.
 
 ## Output (`out/`)

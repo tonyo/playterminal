@@ -1,0 +1,21 @@
+---
+import Base from '../layouts/Base.astro';
+import { allPlaygrounds } from '../lib/collection.js';
+import { playgroundUrl } from '../lib/games.js';
+
+const playgrounds = await allPlaygrounds();
+---
+
+<Base>
+  <h1>Playgrounds</h1>
+  <hr />
+  <p>Not games: virtual machines to poke around in, right in your browser.</p>
+  {
+    playgrounds.map((playground) => (
+      <p>
+        <a href={playgroundUrl(playground)}>{playground.data.name}</a>
+      </p>
+    ))
+  }
+  {playgrounds.length === 0 && 'No playgrounds.'}
+</Base>

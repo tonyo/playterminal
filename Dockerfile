@@ -5,7 +5,8 @@
 # Build with `docker buildx bake` (docker-bake.hcl): it supplies the `guest` context, the
 # i386 VM Image built from vm/image/Dockerfile. A failed vm-verify or site test fails the
 # image. The site and VM stages don't depend on each other, so BuildKit builds them in
-# parallel, and editing a Game's TOML only re-runs vm-verify and site, not the Snapshot.
+# parallel, and editing a Game's or Playground's TOML only re-runs vm-verify and site, not
+# the Snapshot.
 
 ARG NODE_IMAGE=node:24.22.3-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
 ARG PYTHON_IMAGE=python:3.14.10-slim@sha256:22eafb370920ad8b429e0aec3fff433e0669968519f5d60469d83729c138b28b
@@ -57,9 +58,11 @@ RUN cp node_modules/v86/build/libv86.js node_modules/v86/build/v86.wasm \
     && node scripts/build-state.mjs \
     && node scripts/stamp.mjs
 
-# Restore the Snapshot and check the launcher, robots and every Game's Command.
+# Restore the Snapshot and check the launcher, robots, every Game's Command and every
+# Playground.
 FROM vm-state AS vm-verify
 COPY games/*.toml /src/games/
+COPY playgrounds/*.toml /src/playgrounds/
 COPY vm/scripts/verify.mjs scripts/
 RUN node scripts/verify.mjs
 
@@ -75,6 +78,7 @@ WORKDIR /src/site
 COPY site/package.json site/package-lock.json site/.npmrc ./
 RUN npm ci --no-fund --no-audit
 COPY games/*.toml /src/games/
+COPY playgrounds/*.toml /src/playgrounds/
 COPY site/ ./
 RUN npx astro build && node --test
 

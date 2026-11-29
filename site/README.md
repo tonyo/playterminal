@@ -10,11 +10,11 @@ mise run site:build   # dist/
 mise run site:test    # build, then node:test (test/)
 ```
 
-- **Games:** one TOML file per Game in `../games/`. `src/content.config.js` checks each
-  file against a schema, and a bad file fails the build. Descriptions are Markdown, rendered by
+- **Games and Playgrounds:** one TOML file each in `../games/` and `../playgrounds/`.
+  `src/content.config.js` checks each file against a schema, and a bad file fails the build. Descriptions are Markdown, rendered by
   markdown-it with raw HTML off (`src/lib/markdown.js`).
-- **Pages:** `src/pages/`, with the layout in `src/layouts/Base.astro`. The game page's scripts
-  (`src/scripts/`) run xterm.js and the v86 emulator in the browser.
+- **Pages:** `src/pages/`, with the layout in `src/layouts/Base.astro`. A Game's or Playground's
+  page is `src/components/TerminalPage.astro`; its scripts (`src/scripts/`) run xterm.js and the v86 emulator in the browser.
 - **VM file location:** `PUBLIC_V86_BASE` at build time, default `/v86/`.
 
 ## Dependencies

@@ -1,0 +1,15 @@
+---
+import TerminalPage from '../../components/TerminalPage.astro';
+import { allPlaygrounds } from '../../lib/collection.js';
+
+export async function getStaticPaths() {
+  return (await allPlaygrounds()).map((playground) => ({
+    params: { slug: playground.id },
+    props: { playground },
+  }));
+}
+
+const { playground } = Astro.props;
+---
+
+<TerminalPage entry={playground} button="Start" />

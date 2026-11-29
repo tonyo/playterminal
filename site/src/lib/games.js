@@ -1,12 +1,13 @@
-// Plain functions over Game entries ({ id, data }), so node:test can test them without Astro.
+// Plain functions over Game and Playground entries ({ id, data }), so node:test can test them
+// without Astro.
 
-// A slug is the Game's file name and its page URL: /game/<slug>/.
+// A slug is the file name and the page URL: /game/<slug>/ or /playground/<slug>/.
 export const SLUG_PATTERN = /^[a-z0-9-]+$/;
 
 export function checkSlugs(games) {
   for (const game of games) {
     if (!SLUG_PATTERN.test(game.id)) {
-      throw new Error(`Game file name ${JSON.stringify(game.id)} is not a slug (a-z, 0-9, -)`);
+      throw new Error(`File name ${JSON.stringify(game.id)} is not a slug (a-z, 0-9, -)`);
     }
   }
   return games;
@@ -27,7 +28,11 @@ export function gameUrl(game) {
   return `/game/${game.id}/`;
 }
 
-// The config the game page passes to scripts/game.js.
+export function playgroundUrl(playground) {
+  return `/playground/${playground.id}/`;
+}
+
+// The config a Game's or Playground's page passes to scripts/game.js.
 export function gameConfig(game, v86Base) {
   return {
     name: game.data.name,

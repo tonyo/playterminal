@@ -1,7 +1,14 @@
 // The plain functions behind the pages, with made-up Games.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byName, checkSlugs, displayedGames, gameConfig, gameUrl } from '../src/lib/games.js';
+import {
+  byName,
+  checkSlugs,
+  displayedGames,
+  gameConfig,
+  gameUrl,
+  playgroundUrl,
+} from '../src/lib/games.js';
 import { jsonScript } from '../src/lib/json-script.js';
 import { renderMarkdown } from '../src/lib/markdown.js';
 
@@ -33,6 +40,10 @@ test('a Game file name must be a slug', () => {
 
 test('the game page URL is /game/<slug>/', () => {
   assert.equal(gameUrl(robots), '/game/robots/');
+});
+
+test('the playground page URL is /playground/<slug>/', () => {
+  assert.equal(playgroundUrl({ id: 'linux', data: { name: 'Linux' } }), '/playground/linux/');
 });
 
 test('the JS config has the name, command, refresh code and VM base', () => {

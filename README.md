@@ -15,8 +15,10 @@ Dependencies: Docker (with buildx) and [mise](https://mise.jdx.dev).
 
 The site is static: [`site/`](site/README.md) is an Astro project that
 renders every page at build time from the Games, one TOML file per Game in
-[`games/`](games/README.md). Play runs the Game's Command in v86 inside the
-browser: nothing runs on the server. The whole site ships as one nginx image,
+[`games/`](games/README.md), and the Playgrounds (VMs that aren't Games, such
+as a Linux shell), one TOML file each in [`playgrounds/`](playgrounds/README.md).
+Play (Start, for a Playground) runs the Command in v86 inside the browser:
+nothing runs on the server. The whole site ships as one nginx image,
 `tonyo/playterminal`, built by `Dockerfile` and `docker-bake.hcl`: the VM
 Image and Snapshot (built from `vm/` and verified in the build), the site
 (built and tested in the build), and the nginx config in `nginx/site.conf`.

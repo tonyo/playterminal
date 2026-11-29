@@ -1,4 +1,4 @@
-# The image build (Dockerfile) reads games/, nginx/, site/ and vm/ only.
+# The image build (Dockerfile) reads games/, nginx/, playgrounds/, site/ and vm/ only.
 .git
 .github
 .claude
