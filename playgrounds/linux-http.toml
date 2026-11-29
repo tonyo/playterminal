@@ -1,5 +1,5 @@
 name = "Alpine Linux with HTTP"
-command = "ip link set eth0 up; udhcpc -i eth0 -q -n -t 3 -T 1 >/dev/null 2>&1 || echo No network.; ca=/etc/ssl/certs/playterminal-ca.pem; [ ! -f $ca ] || { cat $ca >> /etc/ssl/certs/ca-certificates.crt && rm $ca; }; env TERM=xterm-256color sh -l"
+command = "ip link set eth0 up; udhcpc -i eth0 -q -n -t 3 -T 1 >/dev/null 2>&1 || echo No network.; ca=/etc/ssl/certs/playterminal-ca.pem; [ ! -f $ca ] || { cat $ca >> /etc/ssl/certs/ca-certificates.crt && rm $ca; }; w='nice wget -q -O /dev/null https://192.168.86.1/'; ($w; $w) >/dev/null 2>&1 & env TERM=xterm-256color sh -l"
 network = "fetch"
 description = """
 The same shell as [Alpine Linux](/playground/linux/), with a network that speaks HTTP and HTTPS. Your browser makes the requests on the VM's behalf; nothing goes through our server.

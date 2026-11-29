@@ -10,9 +10,11 @@
 //
 // `wasm` is a fetch() Response (or a promise of one) in a browser, the file's bytes in node.
 // attach() writes the CA certificate to CA_FILE in the guest; the guest must add it to its
-// trust store (/etc/ssl/certs/ca-certificates.crt) before it makes HTTPS requests.
+// trust store (/etc/ssl/certs/ca-certificates.crt) before it makes HTTPS requests, and can then
+// warm OpenSSL up with requests to WARM_UP_URL, which never reach fetch().
 
 export const CA_FILE = "/etc/ssl/certs/playterminal-ca.pem";
+export const WARM_UP_URL = "https://192.168.86.1/";
 
 let loaded;
 
@@ -31,7 +33,11 @@ export function loadTls(files, wasm) {
     go.run(instance); // returns when the module exits, which it doesn't
     return globalThis.playterminalTls;
   })();
-  return loaded.then((api) => ({ ca: api.ca(), attach: (emulator) => attach(api, emulator) }));
+  return loaded.then((api) => ({
+    ca: api.ca(),
+    attach: (emulator) => attach(api, emulator),
+    warmUps: () => api.warmUps(), // warm-up requests answered (see main.go)
+  }));
 }
 
 async function attach(api, emulator) {

@@ -49,6 +49,11 @@ decrypted request goes to the same `fetch()`. `tls/intercept.mjs` (served as
 also writes the CA certificate into the guest, which must then trust it (see
 `../playgrounds/README.md`). The same approach as container2wasm's fetch networking.
 
+Requests to `https://192.168.86.1/` (`WARM_UP_URL`, v86's fake router) get 204 No Content from
+the interceptor itself, with no `fetch()`: the Playground's Command makes two in the
+background so that OpenSSL in the guest is warm (its first handshake takes about 4 s, the
+third under 1 s) by the time the user makes a request.
+
 ## Output (`out/`)
 
 | File | What |

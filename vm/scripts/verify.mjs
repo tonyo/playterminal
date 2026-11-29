@@ -11,7 +11,8 @@
 //     and exits on `exit`, with terminfo for its TERM;
 //  9. a Playground with network = "fetch", restored with v86's fetch backend and the HTTPS
 //     interceptor (tls.mjs), gets an address over DHCP, and its HTTP and HTTPS requests reach
-//     fetch() (stubbed: no internet).
+//     fetch() (stubbed: no internet), while its two background HTTPS warm-up requests are
+//     answered by the interceptor.
 // Exits non-zero on failure.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -192,6 +193,7 @@ for (const { name, command } of networked) {
   emulator.destroy();
   await restore(FETCH_NETWORK);
   await tls.attach(emulator);
+  const warmed = tls.warmUps();
   const fetched = [];
   emulator.network_adapter.fetch = async (url, { method }) => {
     fetched.push(`${method} ${url}`);
@@ -212,9 +214,12 @@ for (const { name, command } of networked) {
     fail(`playgrounds/${name}: HTTP did not reach fetch(): ${JSON.stringify(session)}`);
   if (!session.includes("fetched POST https://example.com/y"))
     fail(`playgrounds/${name}: HTTPS did not reach fetch(): ${JSON.stringify(session)}`);
+  await until(() => tls.warmUps() - warmed === 2, `playgrounds/${name}: two warm-up requests`);
   if (fetched.length !== 2) fail(`expected 2 fetch() calls, got ${JSON.stringify(fetched)}`);
 }
-console.log(`networked Playgrounds get DHCP, HTTP and HTTPS via fetch(): ok at ${secs()}`);
+console.log(
+  `networked Playgrounds get DHCP, HTTP and HTTPS via fetch(), and warm HTTPS up: ok at ${secs()}`,
+);
 
 console.log("PASS");
 emulator.destroy();

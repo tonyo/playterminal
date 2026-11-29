@@ -8,6 +8,11 @@
 // decides what the guest can read. The CA's key never leaves the page, and only that page's
 // VM trusts it.
 //
+// The guest's first HTTPS requests are slow (seconds: OpenSSL is still cold in the emulated
+// CPU), so the Playground's Command makes two warm-up requests in the background to
+// https://192.168.86.1/, v86's fake router. Those are answered here with 204 No Content, with
+// no DNS lookup and no fetch().
+//
 // JS API, on globalThis.playterminalTls:
 //
 //	ca()                       the CA certificate, PEM
@@ -17,6 +22,7 @@
 //	  fetch(url, method, headers, body) -> Promise<Response>
 //	data(id, Uint8Array)       bytes from the guest
 //	eof(id)                    the guest closed its side
+//	warmUps()                  how many warm-up requests were answered
 package main
 
 import (
@@ -37,11 +43,16 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall/js"
 	"time"
 )
 
+// The address of v86's fake router, which the warm-up requests go to.
+const warmUpHost = "192.168.86.1"
+
 var (
+	warmUps atomic.Int32
 	caCert  *x509.Certificate
 	caKey   *ecdsa.PrivateKey
 	caPEM   string
@@ -81,6 +92,8 @@ func initCA() {
 	caCert, err = x509.ParseCertificate(der)
 	must(err)
 	caPEM = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+	_, err = leafFor(warmUpHost) // ready before the first warm-up
+	must(err)
 }
 
 func leafFor(host string) (*tls.Certificate, error) {
@@ -242,6 +255,14 @@ func handle(conn *guestConn, fetch js.Value) {
 	if host == "" {
 		host = sni
 	}
+	if host == warmUpHost {
+		warmUps.Add(1)
+		(&http.Response{
+			StatusCode: 204, Status: "204 No Content", ProtoMajor: 1, ProtoMinor: 1,
+			Header: http.Header{}, Body: http.NoBody, Close: true,
+		}).Write(tc)
+		return
+	}
 	url := "https://" + host + req.URL.RequestURI()
 	headers := js.Global().Get("Array").New()
 	for k, vs := range req.Header {
@@ -332,6 +353,7 @@ func main() {
 		}
 		return nil
 	}))
+	api.Set("warmUps", js.FuncOf(func(js.Value, []js.Value) any { return int(warmUps.Load()) }))
 	js.Global().Set("playterminalTls", api)
 	select {}
 }
