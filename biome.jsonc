@@ -11,6 +11,8 @@
       "!**/*.min.css",
       "!vm/out",
       "!vm/node_modules",
+      "!proxy/node_modules",
+      "!proxy/.wrangler",
       "!site/node_modules",
       "!site/dist",
       "!site/.astro"
@@ -21,8 +23,8 @@
   "javascript": { "formatter": { "quoteStyle": "single" } },
   "overrides": [
     {
-      // The VM Image scripts are ES modules run by node, written with double quotes.
-      "includes": ["vm/**"],
+      // The VM Image scripts and the apk proxy are ES modules, written with double quotes.
+      "includes": ["vm/**", "proxy/**"],
       "javascript": { "formatter": { "quoteStyle": "double" } }
     }
   ]

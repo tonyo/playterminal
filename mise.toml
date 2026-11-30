@@ -15,10 +15,12 @@ python = "3.14.10"
 [env]
 # The static site (site/) is built with Astro; don't send Astro usage telemetry.
 ASTRO_TELEMETRY_DISABLED = "1"
+# Nor Wrangler usage metrics (proxy/).
+WRANGLER_SEND_METRICS = "false"
 
 [tasks.setup]
 description = "Install the locked npm dependencies and the git pre-commit hooks"
-depends = ["site:install", "vm:install"]
+depends = ["site:install", "vm:install", "proxy:install"]
 run = "pre-commit install"
 
 [tasks.lint]
@@ -26,8 +28,8 @@ description = "Run the pre-commit hooks (Biome, ruff, YAML/JSON/TOML checks, whi
 run = "pre-commit run --all-files"
 
 [tasks.test]
-description = "Build the static site and run its tests"
-depends = ["site:test"]
+description = "Build the static site and run its tests, and test the apk proxy"
+depends = ["site:test", "proxy:test"]
 
 # The whole image.
 
@@ -98,3 +100,28 @@ description = "Restore vm/out's Snapshot in node and check the launcher, robots 
 depends = ["vm:install"]
 dir = "vm"
 run = "node scripts/verify.mjs"
+
+# The apk proxy (proxy/): a Cloudflare Worker that serves Alpine's package repositories with
+# CORS headers, so apk works in Alpine Linux with HTTP.
+
+[tasks."proxy:install"]
+description = "Install proxy/'s locked npm dependencies (Wrangler)"
+dir = "proxy"
+run = "npm ci --no-fund --no-audit"
+
+[tasks."proxy:test"]
+description = "Test the apk proxy's rules (no network)"
+dir = "proxy"
+run = "node --test"
+
+[tasks."proxy:dev"]
+description = "Run the apk proxy locally on http://localhost:8787, in front of the real dl-cdn"
+depends = ["proxy:install"]
+dir = "proxy"
+run = "npx wrangler dev --port 8787"
+
+[tasks."proxy:deploy"]
+description = "Deploy the apk proxy to Cloudflare (run `npx wrangler login` in proxy/ first)"
+depends = ["proxy:install", "proxy:test"]
+dir = "proxy"
+run = "npx wrangler deploy"

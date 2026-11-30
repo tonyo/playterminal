@@ -1,0 +1,11 @@
+// The apk proxy Worker (README.md): `mise run proxy:dev`, `mise run proxy:deploy`.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "playterminal-apk",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-23",
+  "workers_dev": true,
+  // No Workers Cache: on a hit the Worker wouldn't run, so the Origin check would be skipped;
+  // worker.mjs caches the upstream fetch() instead.
+  "observability": { "enabled": true }
+}
