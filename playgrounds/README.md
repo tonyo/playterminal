@@ -23,7 +23,9 @@ link), then `udhcpc`, then it adds that certificate to
 `/etc/ssl/certs/ca-certificates.crt` (once: it deletes the file after), and last makes two
 HTTPS requests to `https://192.168.86.1/` in the background, which the interceptor answers
 itself: the VM's first HTTPS requests are slow while OpenSSL warms up (about 4 s, then 2 s),
-so the user's first one then takes about 1 s.
+so the user's first one then takes about 1 s. Alpine Linux with HTTP also points
+`/etc/apk/repositories` at the apk proxy (`../proxy/`, a Cloudflare Worker), since the Alpine
+mirrors don't allow CORS.
 
 The playgrounds page lists every Playground by name. When its Command exits, the page
 starts it again. `vm/scripts/verify.mjs` checks that every Command starts a shell that

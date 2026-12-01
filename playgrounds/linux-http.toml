@@ -1,11 +1,12 @@
 name = "Alpine Linux with HTTP"
-command = "ip link set eth0 up; udhcpc -i eth0 -q -n -t 3 -T 1 >/dev/null 2>&1 || echo No network.; ca=/etc/ssl/certs/playterminal-ca.pem; [ ! -f $ca ] || { cat $ca >> /etc/ssl/certs/ca-certificates.crt && rm $ca; }; w='nice wget -q -O /dev/null https://192.168.86.1/'; ($w; $w) >/dev/null 2>&1 & env TERM=xterm-256color sh -l"
+command = "ip link set eth0 up; udhcpc -i eth0 -q -n -t 3 -T 1 >/dev/null 2>&1 || echo No network.; ca=/etc/ssl/certs/playterminal-ca.pem; [ ! -f $ca ] || { cat $ca >> /etc/ssl/certs/ca-certificates.crt && rm $ca; }; r=https://playterminal-apk.capybarus.workers.dev/alpine/v3.21; for p in main community; do echo $r/$p; done > /etc/apk/repositories; w='nice wget -q -O /dev/null https://192.168.86.1/'; ($w; $w) >/dev/null 2>&1 & env TERM=xterm-256color sh -l"
 network = "fetch"
 description = """
-The same shell as [Alpine Linux](/playground/linux/), with a network that speaks HTTP and HTTPS. Your browser makes the requests on the VM's behalf; nothing goes through our server.
+The same shell as [Alpine Linux](/playground/linux/), with a network that speaks HTTP and HTTPS. Your browser makes the requests on the VM's behalf; apart from apk's, nothing goes through a server of ours.
 
 - Try `wget -qO- https://ifconfig.me/ip` or `wget -qO- https://raw.githubusercontent.com/copy/v86/master/LICENSE`.
-- Only sites that allow cross-origin requests (CORS) answer, such as raw.githubusercontent.com, api.github.com and ifconfig.me; the rest give `502 Fetch Error`. Most sites, and the Alpine package mirrors, don't: `apk add` won't work.
+- Only sites that allow cross-origin requests (CORS) answer, such as raw.githubusercontent.com, api.github.com and ifconfig.me; the rest give `502 Fetch Error`. Most sites don't.
+- `apk add` works, slowly: try `apk update && apk add jq`. The Alpine package mirrors don't allow CORS, so apk goes through [a small proxy of ours on Cloudflare](https://github.com/tonyo/playterminal/tree/master/proxy), which serves only Alpine's packages; apk checks every package's signature itself. Small tools install in seconds; large ones take a while.
 - For HTTPS, the VM trusts a certificate authority made for this window alone, which the page uses to read the VM's requests; the page then makes them over real HTTPS.
 - HTTP and HTTPS only: no ssh, no ping, no other ports.
 """

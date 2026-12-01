@@ -12,7 +12,8 @@
 //  9. a Playground with network = "fetch", restored with v86's fetch backend and the HTTPS
 //     interceptor (tls.mjs), gets an address over DHCP, and its HTTP and HTTPS requests reach
 //     fetch() (stubbed: no internet; its HTTPS response body comes in two pieces), while its
-//     two background HTTPS warm-up requests are answered by the interceptor.
+//     two background HTTPS warm-up requests are answered by the interceptor; its apk
+//     repositories are the main and community ones, over HTTPS (the apk proxy, ../../proxy/).
 // Exits non-zero on failure.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -215,7 +216,7 @@ for (const { name, command } of networked) {
   const session = await shell(
     command,
     "ip -4 addr show eth0 | grep -o 'inet [0-9.]*'; wget -qO- http://example.com/x; " +
-      "wget -qO- --post-data=a=1 https://example.com/y; exit",
+      "wget -qO- --post-data=a=1 https://example.com/y; cat /etc/apk/repositories; exit",
     `playgrounds/${name} with the fetch backend`,
   );
   if (!session.includes("inet 192.168.86.100"))
@@ -224,12 +225,17 @@ for (const { name, command } of networked) {
     fail(`playgrounds/${name}: HTTP did not reach fetch(): ${JSON.stringify(session)}`);
   if (!session.includes("fetched POST https://example.com/y"))
     fail(`playgrounds/${name}: HTTPS did not reach fetch(): ${JSON.stringify(session)}`);
+  // The image's default repositories are dl-cdn's, which don't allow CORS.
+  const proxy = command.match(/\br=(https:\/\/[^;\s]+\/alpine\/v3\.21);/)?.[1];
+  if (!proxy) fail(`playgrounds/${name}: no apk proxy URL (r=...) in its Command`);
+  if (!session.includes(`\r\n${proxy}/main\r\n${proxy}/community\r\n`))
+    fail(`playgrounds/${name}: apk repositories not set to ${proxy}: ${JSON.stringify(session)}`);
   await until(() => tls.warmUps() - warmed === 2, `playgrounds/${name}: two warm-up requests`);
   if (fetched.length !== 2) fail(`expected 2 fetch() calls, got ${JSON.stringify(fetched)}`);
   if (agents.length > 0) fail(`the guest's User-Agent reached fetch(): ${JSON.stringify(agents)}`);
 }
 console.log(
-  `networked Playgrounds get DHCP, HTTP and HTTPS via fetch() without User-Agent, and warm HTTPS up: ok at ${secs()}`,
+  `networked Playgrounds get DHCP, HTTP and HTTPS via fetch() without User-Agent, warm HTTPS up, and set apk's repositories: ok at ${secs()}`,
 );
 
 console.log("PASS");
