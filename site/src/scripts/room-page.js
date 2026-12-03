@@ -347,9 +347,11 @@ export function startRoomPage(game) {
     try {
       await navigator.clipboard.writeText(link);
     } catch {
-      // No clipboard API (a page over plain HTTP): select the link for Ctrl-C instead.
+      // No clipboard API (a page over plain HTTP): copy a selection the old way, and if
+      // that fails too, leave the link selected for Ctrl-C.
       getSelection().selectAllChildren(el.link);
-      return;
+      if (!document.execCommand('copy')) return;
+      getSelection().removeAllRanges();
     }
     el.copy.textContent = 'Copied';
     setTimeout(() => {
