@@ -12,7 +12,8 @@ async (page) => {
   const BASE = 'http://localhost:4321';
   const SHOTS = '/tmp/claude-1000/room-drive';
   const ctx = page.context();
-  for (const p of ctx.pages()) if (p !== page) await p.close();
+  // Fresh pages: an old one still in a room would ask before leaving it.
+  const old = ctx.pages();
   const steps = [];
   const check = (name, ok, detail) => steps.push({ name, ok, ...detail });
   const rowsOf = (p) =>
@@ -40,8 +41,9 @@ async (page) => {
     await p.dispatchEvent('#room-name', 'change');
   }
 
-  const a = page;
+  const a = await ctx.newPage();
   const b = await ctx.newPage();
+  for (const p of old) await p.close({ runBeforeUnload: false });
   b.on('dialog', (d) => d.accept());
   a.on('dialog', (d) => d.accept());
 

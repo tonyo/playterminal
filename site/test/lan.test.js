@@ -1,8 +1,16 @@
 // The LAN module (src/scripts/lan.js): switching on hand-built frames, and the links'
 // life cycle over a fake RTCPeerConnection. The real WebRTC runs in test/browser/lan.drive.js.
 import assert from 'node:assert/strict';
-import { beforeEach, mock, test } from 'node:test';
-import { Lan, MAX_BUFFERED, macOf, RETRY_MS, setupLine, slotOf } from '../src/scripts/lan.js';
+import { afterEach, beforeEach, mock, test } from 'node:test';
+import {
+  CONNECT_MS,
+  Lan,
+  MAX_BUFFERED,
+  macOf,
+  RETRY_MS,
+  setupLine,
+  slotOf,
+} from '../src/scripts/lan.js';
 
 // --- fakes -----------------------------------------------------------------------------
 
@@ -88,6 +96,7 @@ function fakeEmulator() {
 
 let signaled;
 let states;
+let made = []; // every test's Lans, closed after it (their connection deadlines are timers)
 function makeLan(slot, peers = [], options = {}) {
   const emulator = fakeEmulator();
   emulator.bus.owner = emulator;
@@ -102,6 +111,7 @@ function makeLan(slot, peers = [], options = {}) {
     RTCPeerConnection: FakePC,
     ...options,
   });
+  made.push(lan);
   return { lan, emulator, signaling };
 }
 
@@ -111,6 +121,11 @@ beforeEach(() => {
   pcs = [];
   signaled = [];
   states = [];
+});
+
+afterEach(() => {
+  for (const lan of made) lan.close();
+  made = [];
 });
 
 // A frame to `dst` (bytes or a slot), from slot 1.
@@ -376,6 +391,69 @@ test('when an open channel closes, the higher slot opens a new connection after 
     await tick();
     assert.equal(pcs.length, 3);
     assert.equal(lan.links.get(1).state, 'reconnecting');
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("a connection that doesn't open in time counts as failed: the higher slot retries once", async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { lan } = makeLan(2, [1]);
+    await tick();
+    // The answer never comes.
+    mock.timers.tick(CONNECT_MS - 1);
+    assert.equal(lan.links.get(1).state, 'connecting');
+    mock.timers.tick(1);
+    assert.deepEqual(states.at(-1), [1, 'reconnecting']);
+    mock.timers.tick(RETRY_MS);
+    await tick();
+    assert.equal(pcs.length, 2);
+    assert.equal(signaled.filter((m) => m.type === 'offer').length, 2);
+    // The retry doesn't open either: failed, and nothing more.
+    mock.timers.tick(CONNECT_MS);
+    assert.deepEqual(states.at(-1), [1, 'failed']);
+    assert.ok(pcs[1].closed);
+    mock.timers.tick(CONNECT_MS + RETRY_MS);
+    await tick();
+    assert.equal(pcs.length, 2);
+    assert.equal(lan.settled(), true);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('the lower slot shows failed when its answered connection never opens, until a new offer', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { lan } = makeLan(1, [2]);
+    lan.handle({ type: 'offer', from: 2, cid: 'a', sdp: {} });
+    await tick();
+    mock.timers.tick(CONNECT_MS);
+    assert.deepEqual(states.at(-1), [2, 'failed']);
+    lan.handle({ type: 'offer', from: 2, cid: 'b', sdp: {} });
+    await tick();
+    assert.deepEqual(states.at(-1), [2, 'connecting']);
+    pcs[1].channel.open();
+    await tick();
+    assert.deepEqual(states.at(-1), [2, 'direct']);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('an open connection never times out', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { lan } = makeLan(2, [1]);
+    await tick();
+    pcs[0].channel.open();
+    await tick();
+    mock.timers.tick(CONNECT_MS * 3);
+    await tick();
+    assert.equal(lan.links.get(1).state, 'direct');
+    assert.equal(pcs.length, 1);
+    lan.close();
   } finally {
     mock.timers.reset();
   }

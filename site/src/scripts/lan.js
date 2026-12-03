@@ -19,8 +19,9 @@
  * `from`), and reads joined and left. The higher slot of each pair offers, so two pages
  * never offer to each other at once. Every offer is a new connection, tagged with a
  * connection id (`cid`) so a late message for an old one is ignored; there's no ICE restart.
- * When a connection fails or its channel closes, the higher slot opens a new one after 1 s,
- * once; if that fails too, the link stays "failed" until one side joins again. A `joined`
+ * When a connection fails, its channel closes, or it isn't open CONNECT_MS after it began (an
+ * offer or answer lost on the way, say), the higher slot opens a new one after 1 s, once; if
+ * that fails too, the link stays "failed" until one side joins again. A `joined`
  * for a slot (a new player, or one back with their resume token, maybe on a new page)
  * replaces that slot's connection.
  *
@@ -34,6 +35,8 @@
 
 export const MAX_BUFFERED = 1024 * 1024;
 export const RETRY_MS = 1000;
+// A connection that isn't open this long after it began counts as failed.
+export const CONNECT_MS = 20000;
 const OPEN = new Set(['direct', 'relay']);
 const SETTLED = new Set(['direct', 'relay', 'failed']);
 
@@ -83,7 +86,7 @@ export class Lan {
     RTCPeerConnection = globalThis.RTCPeerConnection,
   }) {
     Object.assign(this, { slot, emulator, signaling, iceServers, onLink, RTC: RTCPeerConnection });
-    this.links = new Map(); // slot -> { slot, state, pc, dc, cid, retried, timer }
+    this.links = new Map(); // slot -> { slot, state, pc, dc, cid, retried, timer, deadline }
     this.stats = {
       sent: 0,
       received: 0,
@@ -155,7 +158,16 @@ export class Lan {
   add(slot) {
     if (slot === this.slot) return;
     this.remove(slot, false);
-    const link = { slot, state: null, pc: null, dc: null, cid: null, retried: false, timer: 0 };
+    const link = {
+      slot,
+      state: null,
+      pc: null,
+      dc: null,
+      cid: null,
+      retried: false,
+      timer: 0,
+      deadline: 0,
+    };
     this.links.set(slot, link);
     this.setState(link, 'connecting');
     if (this.slot > slot) this.offer(link);
@@ -166,6 +178,7 @@ export class Lan {
     if (!link) return;
     this.links.delete(slot);
     clearTimeout(link.timer);
+    clearTimeout(link.deadline);
     link.pc?.close();
     if (gone) {
       this.onLink(slot, null);
@@ -195,8 +208,12 @@ export class Lan {
       }
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed' && current()) this.lost(link);
+      if (pc.connectionState === 'failed' && current()) this.lost(link, true);
     };
+    clearTimeout(link.deadline);
+    link.deadline = setTimeout(() => {
+      if (current() && !OPEN.has(link.state)) this.lost(link, true);
+    }, CONNECT_MS);
     return pc;
   }
 
@@ -242,20 +259,22 @@ export class Lan {
   }
 
   async opened(link, pc) {
+    clearTimeout(link.deadline);
     link.retried = false;
     this.setState(link, 'direct');
     const route = await this.route(pc);
     if (link.pc === pc && OPEN.has(link.state)) this.setState(link, route);
   }
 
-  // The connection failed or its channel closed. The higher slot tries one new connection;
-  // the lower one waits for it.
-  lost(link) {
+  // The connection failed (or timed out), or its channel closed. The higher slot tries one
+  // new connection; the lower one waits for it.
+  lost(link, failed = false) {
     const pc = link.pc;
     if (link.lostPc === pc) return; // the channel closing and the connection failing
     link.lostPc = pc;
+    clearTimeout(link.deadline);
     if (this.slot < link.slot) {
-      this.setState(link, pc.connectionState === 'failed' ? 'failed' : 'reconnecting');
+      this.setState(link, failed ? 'failed' : 'reconnecting');
       return;
     }
     if (link.retried) {
