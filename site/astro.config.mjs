@@ -11,4 +11,7 @@ export default defineConfig({
   image: { service: passthroughImageService() },
   integrations: [devV86()],
   devToolbar: { enabled: false },
+  // Lossless compression. Astro 7's default ('jsx') drops a line break between text and a
+  // tag, so `or a⏎<a>surfing alpaca</a>` renders "or asurfing alpaca".
+  compressHTML: true,
 });

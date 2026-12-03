@@ -3,7 +3,7 @@ command = "env TERM=xterm-256color sh -l"
 description = """
 A root shell on Alpine Linux 3.21, running in your browser: nothing runs on our server, and nothing you do leaves your browser.
 
-It's the same small i386 VM the games run on, with BusyBox for the usual tools (`ls`, `vi`, `top`, `ps`, `grep`, `awk`…) and `apk` to look around the installed packages. There is no network.
+It's the same small i386 VM the games run on, with BusyBox for the usual tools (`ls`, `vi`, `top`, `ps`, `grep`, `awk`…) and `apk` to look through the installed packages. There is no network.
 
 - `exit` or Ctrl-D starts a fresh shell; files you made are kept until you close the window.
 - Closing the window throws the VM away.

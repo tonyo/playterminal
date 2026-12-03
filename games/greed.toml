@@ -2,7 +2,7 @@ name = "Greed"
 command = "greed"
 displayed = true
 description = """
-Greed is a strategy game: try to eat as much as possible of the board before munching yourself into a corner.
+Greed is a strategy game: try to eat as much of the board as possible before munching yourself into a corner.
 
 The board is a grid of numbers, and you are the `@`. When you move in a direction, you erase N squares that way, N being the first number in that direction. Your score is the total number of squares eaten. Greed will not let you move off the grid or over a square you have already eaten, and the game ends when no valid moves are left.
 

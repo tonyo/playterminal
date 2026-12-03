@@ -2,7 +2,7 @@ name = "Tetris"
 command = "tetris"
 displayed = true
 description = """
-All-time classic: a famous puzzle game which was ported to nearly every toaster available. Tetriminos FTW!
+All-time classic: a famous puzzle game that has been ported to nearly every toaster available. Tetriminos FTW!
 
 Move and rotate the falling pieces to fill whole rows, which then disappear. The pieces fall faster with every level, and the game ends when the stack reaches the top.
 

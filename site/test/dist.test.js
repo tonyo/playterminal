@@ -36,7 +36,7 @@ test('every Game in the library has a page, listed or not', () => {
 test('the game page has the name, the Play button and the JS config', () => {
   const html = page('game/robots');
   assert.ok(html.includes('<h1>Robots</h1>'));
-  assert.match(html, /<button id="open-terminal-btn"[^>]*>Play<\/button>/);
+  assert.match(html, /<button id="open-terminal-btn"[^>]*>\s*Play\s*<\/button>/);
   const json = html.match(/<script id="game-config" type="application\/json">(.*?)<\/script>/)[1];
   assert.deepEqual(JSON.parse(json), {
     name: 'Robots',
@@ -82,7 +82,7 @@ test('the playgrounds page lists every Playground, linking its page', () => {
 test('the Alpine Linux page has the name, the Start button and the JS config', () => {
   const html = page('playground/linux');
   assert.ok(html.includes('<h1>Alpine Linux</h1>'));
-  assert.match(html, /<button id="open-terminal-btn"[^>]*>Start<\/button>/);
+  assert.match(html, /<button id="open-terminal-btn"[^>]*>\s*Start\s*<\/button>/);
   const json = html.match(/<script id="game-config" type="application\/json">(.*?)<\/script>/)[1];
   assert.deepEqual(JSON.parse(json), {
     name: 'Alpine Linux',
@@ -120,6 +120,18 @@ test('the main and about pages render', () => {
   assert.ok(page('').includes('surfing alpaca'));
   assert.ok(page('about').includes('Created by'));
   assert.ok(existsSync(path.join(dist, '404.html')));
+});
+
+// A word right against an inline tag renders merged with it: "or a<a>surfing alpaca</a>" reads
+// "or asurfing alpaca". Astro's compressHTML did that to text and a tag on separate lines.
+test('no word touches a link or other inline tag', () => {
+  const tag = '(?:a|b|i|em|strong|code|kbd)';
+  const merged = new RegExp(`[\\w.,:;!?]<${tag}[\\s>]|</${tag}>[\\w(]`, 'g');
+  for (const file of htmlFiles()) {
+    const html = readFileSync(file, 'utf8');
+    const hits = [...html.matchAll(merged)].map((m) => html.slice(m.index - 20, m.index + 20));
+    assert.deepEqual(hits, [], path.relative(dist, file));
+  }
 });
 
 test('pages load nothing from other sites, and every local link resolves', () => {
