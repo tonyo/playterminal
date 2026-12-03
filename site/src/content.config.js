@@ -21,6 +21,7 @@ const games = defineCollection({
       description: z.string().min(1),
       displayed: z.boolean().default(false),
       refresh_code: z.number().int().optional(),
+      players: z.number().int().min(2).max(4).optional(),
     })
     .strict(),
 });

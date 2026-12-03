@@ -208,3 +208,82 @@ blockquote p:last-child {
   background-color: #f2dede;
   border-color: #ebccd1;
 }
+
+.alert-warning {
+  color: #8a6d3b;
+  background-color: #fcf8e3;
+  border-color: #faebcc;
+}
+
+/* A multiplayer Game's room (scripts/room-page.js) */
+
+.button-plain {
+  color: #333;
+  background-color: #fff;
+  border-color: #ccc;
+}
+
+.button-plain:hover,
+.button-plain:focus {
+  background-color: #e6e6e6;
+  border-color: #adadad;
+}
+
+.room .button {
+  margin: 0 6px 6px 0;
+}
+
+.button[hidden],
+.room [hidden] {
+  display: none;
+}
+
+.room-name {
+  width: 12em;
+  padding: 4px 6px;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.room-rows {
+  max-width: 34em;
+  margin: 0 0 15px;
+  padding: 0;
+  list-style: none;
+}
+
+.room-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 5px 8px;
+  border-bottom: 1px solid #eee;
+}
+
+.room-rows li.empty {
+  color: #aaa;
+}
+
+.room-tag {
+  font-size: 12px;
+  padding: 1px 7px;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  color: #777;
+  white-space: nowrap;
+}
+
+.room-tag-ok {
+  color: #3c763d;
+  border-color: #3c763d;
+}
+
+.room-tag-relay {
+  color: #31708f;
+  border-color: #31708f;
+}
+
+.room-tag-warn {
+  color: #8a6d3b;
+  border-color: #8a6d3b;
+}

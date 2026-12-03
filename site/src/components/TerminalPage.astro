@@ -4,13 +4,16 @@ import Base from '../layouts/Base.astro';
 import { gameConfig } from '../lib/games.js';
 import { jsonScript } from '../lib/json-script.js';
 import { renderMarkdown } from '../lib/markdown.js';
+import { ROOMS_URL } from '../lib/rooms.js';
 import { V86_BASE } from '../lib/v86.js';
 
 interface Props {
-  entry: { data: { name: string; description: string } };
+  entry: { data: { name: string; description: string; players?: number } };
   button: string;
 }
 const { entry, button } = Astro.props;
+// A multiplayer Game's page has the room flow (scripts/room-page.js) instead of the button.
+const multiplayer = !!entry.data.players;
 ---
 
 <Base>
@@ -18,15 +21,69 @@ const { entry, button } = Astro.props;
   <br />
   <div class="game-info" set:html={renderMarkdown(entry.data.description)} />
   <br />
-  <button id="open-terminal-btn" type="button" class="button">{button}</button>
-  <br />
-  <br />
+  {
+    multiplayer ? (
+      <div id="room" class="room">
+        <p id="room-message" class="room-message" hidden />
+        <div id="room-start" hidden>
+          <p>
+            <label>
+              Your name{' '}
+              <input id="room-name" class="room-name" maxlength="12" autocomplete="nickname" />
+            </label>
+          </p>
+          <p>
+            <button type="button" class="button" data-action="create">
+              Create a room
+            </button>
+            <button type="button" class="button" data-action="join" hidden />
+            <button type="button" class="button button-plain" data-action="solo">
+              Play alone
+            </button>
+          </p>
+        </div>
+        <div id="room-problem" class="alert alert-danger" hidden>
+          <p id="room-problem-text" />
+          <p id="room-problem-actions" />
+        </div>
+        <div id="room-in" hidden>
+          <p>
+            Room <b id="room-code" />: <code id="room-link" />{' '}
+            <button type="button" class="button button-plain" data-action="copy">
+              Copy link
+            </button>{' '}
+            <span id="room-signaling" class="room-tag room-tag-warn" hidden>
+              reconnecting…
+            </span>
+          </p>
+          <ol id="room-rows" class="room-rows" />
+          <p>
+            <button type="button" class="button button-plain" data-action="leave">
+              Leave room
+            </button>
+          </p>
+        </div>
+        <div id="room-notice" class="alert alert-warning" hidden>
+          Players you connect to directly can see your IP address, and you can see theirs: it's
+          how browsers connect to each other.
+        </div>
+      </div>
+    ) : (
+      <>
+        <button id="open-terminal-btn" type="button" class="button">
+          {button}
+        </button>
+        <br />
+        <br />
+      </>
+    )
+  }
   <div id="status-message" class="alert alert-danger" role="alert" hidden></div>
   <script
     id="game-config"
     type="application/json"
     is:inline
-    set:html={jsonScript(gameConfig(entry, V86_BASE))}
+    set:html={jsonScript(gameConfig(entry, V86_BASE, ROOMS_URL))}
   />
   <script>
     import '../scripts/game.js';

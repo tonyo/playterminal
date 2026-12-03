@@ -23,7 +23,7 @@ const htmlFiles = (dir = dist) =>
 test('the games page lists the Games by name, linking their pages', () => {
   const html = page('games');
   const names = [...html.matchAll(/<a href="\/game\/[a-z0-9-]+\/">([^<]+)<\/a>/g)].map((m) => m[1]);
-  assert.deepEqual(names, ['Adventure', 'Greed', 'Hangman', 'NetHack', 'Robots', 'Tetris']);
+  assert.deepEqual(names, ['Adventure', 'Greed', 'Hangman', 'Hunt', 'NetHack', 'Robots', 'Tetris']);
   assert.ok(html.includes('href="/game/robots/"'));
 });
 
@@ -45,6 +45,26 @@ test('the game page has the name, the Play button and the JS config', () => {
     network: null,
     v86Base: '/v86/',
   });
+});
+
+test("hunt's page has the room flow instead of the Play button, and its JS config", () => {
+  const html = page('game/hunt');
+  assert.ok(html.includes('<h1>Hunt</h1>'));
+  assert.ok(!html.includes('open-terminal-btn'));
+  for (const id of ['room-name', 'room-start', 'room-problem', 'room-in', 'room-notice']) {
+    assert.ok(html.includes(`id="${id}"`), id);
+  }
+  assert.match(html, /data-action="create"[^>]*>\s*Create a room\s*</);
+  assert.match(html, /data-action="solo"[^>]*>\s*Play alone\s*</);
+  const json = html.match(/<script id="game-config" type="application\/json">(.*?)<\/script>/)[1];
+  const config = JSON.parse(json);
+  assert.equal(config.command, 'hunt -n {name}');
+  assert.equal(config.players, 4);
+  // The deployed Worker, unless PUBLIC_ROOMS_URL says otherwise.
+  assert.equal(
+    config.roomsUrl,
+    process.env.PUBLIC_ROOMS_URL ?? 'https://playterminal-rooms.capybarus.workers.dev',
+  );
 });
 
 test('the playgrounds page lists every Playground, linking its page', () => {

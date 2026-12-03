@@ -32,13 +32,16 @@ export function playgroundUrl(playground) {
   return `/playground/${playground.id}/`;
 }
 
-// The config a Game's or Playground's page passes to scripts/game.js.
-export function gameConfig(game, v86Base) {
-  return {
+// The config a Game's or Playground's page passes to scripts/game.js. A multiplayer Game (one
+// with `players`) also gets the rooms Worker's URL.
+export function gameConfig(game, v86Base, roomsUrl) {
+  const config = {
     name: game.data.name,
     command: game.data.command,
     refreshCode: game.data.refresh_code ?? null,
     network: game.data.network ?? null,
     v86Base,
   };
+  if (game.data.players) Object.assign(config, { players: game.data.players, roomsUrl });
+  return config;
 }

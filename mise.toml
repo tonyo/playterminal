@@ -140,10 +140,10 @@ dir = "rooms"
 run = "node --test"
 
 [tasks."rooms:dev"]
-description = "Run the rooms Worker locally on http://localhost:8788 (STUN only, no TURN secrets)"
+description = "Run the rooms Worker locally on port 8788 of every interface (STUN only, no TURN secrets)"
 depends = ["rooms:install"]
 dir = "rooms"
-run = "npx wrangler dev --port 8788"
+run = "npx wrangler dev --ip 0.0.0.0 --port 8788"
 
 [tasks."rooms:deploy"]
 description = "Deploy the rooms Worker to Cloudflare (first: rooms/README.md's checklist)"

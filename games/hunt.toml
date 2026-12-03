@@ -1,0 +1,14 @@
+name = "Hunt"
+command = "hunt -n {name}"
+players = 4
+displayed = true
+description = """
+The object of the game is to kill off the other players. There are no rooms, no treasures, and no monsters. Instead, you wander around a maze, find grenades, trip mines, and shoot down walls and players.
+
+Hunt comes from the BSD games collection, and it's multiplayer: create a room, send the link, and up to 4 players join, each in their own browser with their own VM. The VMs find each other's game over a network made of WebRTC connections between your browsers. Or play alone and wander the maze by yourself.
+
+- Move with `h` `j` `k` `l`; face a direction with `H` `J` `K` `L`.
+- `f` fires the way you face (1 charge), `g` throws a grenade (9 charges).
+- The right-hand side shows your damage, your charges, and who's in the game.
+- `q`, then `y`, quits. When you die, `y` puts you back in the game.
+"""

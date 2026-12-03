@@ -229,6 +229,7 @@ export class TerminalWindow {
    *   onProgress   download-progress events while the Snapshot loads
    *   onOpen       the window is shown and the Game launched
    *   onError      the emulator could not start (the window then closes)
+   *   beforeClose  called when the player clicks ✖; returning false keeps the window open
    *   onClose      the window is closed
    */
   constructor(options) {
@@ -313,7 +314,7 @@ export class TerminalWindow {
     this.themeTab = tab('◐', '', () => this.nextTheme());
     this.maximizeTab = tab('□', 'Maximize', () => this.toggleMaximize());
     const bar = div('bar', [
-      tab('✖', 'Close terminal', () => this.close()),
+      tab('✖', 'Close terminal', () => this.options.beforeClose?.() !== false && this.close()),
       div('title', this.options.name),
       this.zoomOutTab,
       this.zoomInTab,

@@ -64,6 +64,21 @@ test('the JS config has the name, command, refresh code, network and VM base', (
   assert.equal(gameConfig(robots, '/v86/').refreshCode, null);
 });
 
+test('a multiplayer Game gets its player count and the rooms URL; others get neither', () => {
+  const hunt = game('hunt', { name: 'Hunt', command: 'hunt -n {name}', players: 4 });
+  assert.deepEqual(gameConfig(hunt, '/v86/', 'https://rooms.example'), {
+    name: 'Hunt',
+    command: 'hunt -n {name}',
+    refreshCode: null,
+    network: null,
+    v86Base: '/v86/',
+    players: 4,
+    roomsUrl: 'https://rooms.example',
+  });
+  const config = gameConfig(robots, '/v86/', 'https://rooms.example');
+  assert.ok(!('players' in config) && !('roomsUrl' in config));
+});
+
 test('jsonScript escapes what could close the script element', () => {
   const json = jsonScript({ command: '</script><script>alert(1)&' });
   assert.ok(!json.includes('</script>'));
