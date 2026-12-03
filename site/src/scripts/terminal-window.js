@@ -229,6 +229,8 @@ export class TerminalWindow {
    *   onProgress   download-progress events while the Snapshot loads
    *   onOpen       the window is shown and the Game launched
    *   onError      the emulator could not start (the window then closes)
+   *   below        an element to open the window under, lined up with its left edge
+   *                (instead of the page's top left corner), or null
    *   beforeClose  called when the player clicks ✖; returning false keeps the window open
    *   onClose      the window is closed
    */
@@ -343,10 +345,23 @@ export class TerminalWindow {
     this.useWebgl();
     this.setTheme(savedTheme());
     this.setFontSize(savedFontSize());
+    if (this.options.below) this.placeBelow(this.options.below);
     this.term.focus();
 
     this.launch();
     this.options.onOpen?.();
+  }
+
+  // Open under `anchor`, from its left edge but not past the viewport's right one, and
+  // scroll the window into view.
+  placeBelow(anchor) {
+    const box = anchor.getBoundingClientRect();
+    const width = this.element.offsetWidth;
+    const viewport = document.documentElement.clientWidth;
+    const left = Math.max(0, Math.min(box.left, viewport - width));
+    this.element.style.left = `${left + window.scrollX}px`;
+    this.element.style.top = `${box.bottom + window.scrollY + 10}px`;
+    this.element.scrollIntoView({ block: 'nearest' });
   }
 
   // Draw with WebGL if the browser can; if not, or if the GPU later drops the

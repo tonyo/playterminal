@@ -237,6 +237,8 @@ export function startRoomPage(game) {
         peers,
         onLink: (slot, link) => dispatch({ type: 'link', slot, state: link }),
       },
+      // Under the room's rows, which stay in sight.
+      below: document.getElementById('room'),
       onProgress,
       onOpen() {
         el.status.hidden = true;
