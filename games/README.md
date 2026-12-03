@@ -20,5 +20,8 @@ before the Command, which finds the others itself. `{name}` in the Command becom
 player's name (letters, digits, `-` and `_`, unique in the room): `command = "hunt -n {name}"`.
 Alone, the Command runs with only loopback up.
 
+A Game's page shows it in play: `site/src/assets/screenshots/<slug>.png`, a picture of the
+terminal. `site/test/browser/screenshots.drive.js` plays each Game in a browser and takes it.
+
 The games page lists the displayed Games by name. `vm/image/Dockerfile` installs the
 programs, and `vm/scripts/verify.mjs` checks that every Command is in the VM Image.

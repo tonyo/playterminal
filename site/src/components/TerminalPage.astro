@@ -1,5 +1,6 @@
 ---
 // A page that runs one Command in a TerminalWindow: a Game's page or a Playground's page.
+import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import { gameConfig } from '../lib/games.js';
 import { jsonScript } from '../lib/json-script.js';
@@ -8,10 +9,16 @@ import { ROOMS_URL } from '../lib/rooms.js';
 import { V86_BASE } from '../lib/v86.js';
 
 interface Props {
-  entry: { data: { name: string; description: string; players?: number } };
+  entry: { id: string; data: { name: string; description: string; players?: number } };
   button: string;
 }
 const { entry, button } = Astro.props;
+// The Game in play, if there's a screenshot: src/assets/screenshots/<slug>.png, taken by
+// test/browser/screenshots.drive.js.
+const screenshots = import.meta.glob<{ default: ImageMetadata }>('../assets/screenshots/*.png', {
+  eager: true,
+});
+const screenshot = screenshots[`../assets/screenshots/${entry.id}.png`]?.default;
 // A multiplayer Game's page has the room flow (scripts/room-page.js) instead of the button.
 const multiplayer = !!entry.data.players;
 ---
@@ -20,6 +27,15 @@ const multiplayer = !!entry.data.players;
   <h1>{entry.data.name}</h1>
   <br />
   <div class="game-info" set:html={renderMarkdown(entry.data.description)} />
+  {
+    screenshot && (
+      <Image
+        class="screenshot"
+        src={screenshot}
+        alt={`${entry.data.name} in play, in the terminal`}
+      />
+    )
+  }
   <br />
   {
     multiplayer ? (

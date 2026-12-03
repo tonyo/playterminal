@@ -33,6 +33,16 @@ test('every Game in the library has a page, listed or not', () => {
   }
 });
 
+test("every Game's page shows the Game in play, and no Playground's does", () => {
+  for (const file of readdirSync(library).filter((f) => f.endsWith('.toml'))) {
+    const html = page(`game/${file.replace('.toml', '')}`);
+    assert.match(html, /<img [^>]*alt="[^"]+ in play, in the terminal"/, file);
+    const src = html.match(/<img src="([^"]+)"[^>]*class="screenshot"/)?.[1];
+    assert.ok(src && existsSync(path.join(dist, src)), `${file}: ${src}`);
+  }
+  assert.ok(!page('playground/linux').includes('class="screenshot"'));
+});
+
 test('the game page has the name, the Play button and the JS config', () => {
   const html = page('game/robots');
   assert.ok(html.includes('<h1>Robots</h1>'));

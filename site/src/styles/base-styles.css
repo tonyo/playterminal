@@ -158,6 +158,15 @@ blockquote p:last-child {
   font-size: 18px;
 }
 
+/* A Game in play, on its page: a picture of the terminal window. */
+.screenshot {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 10px 0;
+  box-shadow: rgba(0, 0, 0, 0.4) 2px 2px 12px;
+}
+
 /* The Play button and the status message under it */
 
 .button {
