@@ -1,0 +1,74 @@
+For PlayTerminal's multiplayer Game, where every player's page starts hunt by itself:
+- no team prompt (-t still sets a team);
+- no "Pick one" menu when several games answer: everyone joins the one on the lowest
+  address, so players who start at the same moment end up in one game. A huntd on this
+  host may answer from loopback; it counts under this host's own address;
+- when the host's VM vanishes, give up within about 5 s (TCP keepalive and user timeout)
+  instead of TCP's minutes, so the Command ends and the page starts a new game.
+
+--- a/hunt/hunt/hunt.c
++++ b/hunt/hunt/hunt.c
+@@ -53,6 +53,7 @@
+ # include	<unistd.h>
+ # include	<ifaddrs.h>
+ 
++# include	<netinet/tcp.h>
+ # include	"hunt.h"
+ 
+ /*
+@@ -315,6 +316,18 @@
+ 			    &option, sizeof option) < 0)
+ 				warn("setsockopt loopback");
+ #endif
++			/* PlayTerminal: if the host's VM vanishes (its tab closed), give up
++			   within seconds instead of TCP's minutes, so the Command ends and
++			   the page restarts it into a new game. */
++			{
++				int idle = 2, intvl = 1, cnt = 3;
++				unsigned int tmo = 5000;
++				(void) setsockopt(Socket, SOL_SOCKET, SO_KEEPALIVE, &option, sizeof option);
++				(void) setsockopt(Socket, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof idle);
++				(void) setsockopt(Socket, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof intvl);
++				(void) setsockopt(Socket, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof cnt);
++				(void) setsockopt(Socket, IPPROTO_TCP, TCP_USER_TIMEOUT, &tmo, sizeof tmo);
++			}
+ 			errno = 0;
+ 			if (connect(Socket, (struct sockaddr *) &Daemon,
+ 			    DAEMON_SIZE) < 0) {
+@@ -556,6 +569,9 @@
+ 			 * order since the port number *should* be in network
+ 			 * order:
+ 			 */
++			/* PlayTerminal: this host's own huntd may answer from loopback */
++			if ((ntohl(listv[listc].sin_addr.s_addr) >> 24) == 127)
++				listv[listc].sin_addr = local_address;
+ 			for (i = 0; (unsigned)i < listc; i += 1)
+ 				if (listv[listc].sin_addr.s_addr
+ 				== listv[i].sin_addr.s_addr)
+@@ -597,10 +613,13 @@
+ 	if (hosts[0].sin_port != htons(0)) {
+ 		int	i, c;
+ 
+-		if (hosts[1].sin_port == htons(0)) {
+-			Daemon = hosts[0];
+-			return;
+-		}
++		/* PlayTerminal: no menu; everyone joins the game on the lowest address,
++		   so players converge on one game even if two huntds start at once. */
++		Daemon = hosts[0];
++		for (i = 1; hosts[i].sin_port != htons(0); i += 1)
++			if (ntohl(hosts[i].sin_addr.s_addr) < ntohl(Daemon.sin_addr.s_addr))
++				Daemon = hosts[i];
++		return;
+ 		/* go thru list and return host that matches daemon */
+ 		clear_the_screen();
+ # ifdef USE_CURSES
+@@ -1133,7 +1152,7 @@
+ 			printf("Illegal character in your code name.\n");
+ 			goto again;
+ 		}
+-	if (team == ' ') {
++	if (0 && team == ' ') {	/* PlayTerminal: no team prompt; -t still works */
+ 		printf("Enter your team (0-9 or nothing): ");
+ 		i = getchar();
+ 		if (isdigit(i))

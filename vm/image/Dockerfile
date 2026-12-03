@@ -23,6 +23,38 @@ RUN wget -O /tetris.tar.gz https://github.com/troglobit/tetris/archive/1.4.0.tar
     && patch -d /src -p1 < /micro-tetris-timer.patch \
     && make -C /src tetris
 
+# hunt, the multiplayer maze game: Alpine's bsd-games (3.3) dropped it. Build it from the
+# bsd-games 2.17 Linux port with Debian's patches (Debian still ships it as bsdgames), plus
+# hunt-redraw.patch and hunt-no-prompts.patch. Its otto bot (-DOTTO) needs sigblock and
+# sigsetmask, which musl lacks.
+FROM docker.io/i386/alpine:3.21.0 AS hunt
+ARG BSDGAMES_SHA256=066f924aef6c1c5ea946f588e36f303021f5dfc093944738f025d8edbc6fff60
+ARG BSDGAMES_DEBIAN_SHA256=80be130b0a12b69e53f6dbc15b0dad7ffc4ffd2e7e2944aecd7f35bd64899c54
+RUN apk add --no-cache build-base ncurses-dev bsd-compat-headers flex bison
+COPY hunt-redraw.patch hunt-no-prompts.patch /
+RUN url=http://deb.debian.org/debian/pool/main/b/bsdgames \
+    && wget -O /src.tar.gz $url/bsdgames_2.17.orig.tar.gz \
+    && wget -O /debian.tar.xz $url/bsdgames_2.17-35.debian.tar.xz \
+    && echo "$BSDGAMES_SHA256  /src.tar.gz" | sha256sum -c \
+    && echo "$BSDGAMES_DEBIAN_SHA256  /debian.tar.xz" | sha256sum -c \
+    && mkdir /src && tar -xzf /src.tar.gz -C /src --strip-components=1 \
+    && tar -xJf /debian.tar.xz -C /src \
+    && cd /src \
+    && for p in $(grep -v '^#' debian/patches/series); do patch -s -p1 < debian/patches/$p; done \
+    && patch -p1 < /hunt-redraw.patch \
+    && patch -p1 < /hunt-no-prompts.patch \
+    && sed -i 's/ -DOTTO//' hunt/Makeconfig \
+    && printf '%s\n' \
+        'bsd_games_cfg_non_interactive=y' \
+        'bsd_games_cfg_build_dirs="hunt"' \
+        'bsd_games_cfg_gamesdir=/usr/bin' \
+        'bsd_games_cfg_sbindir=/usr/sbin' \
+        'bsd_games_cfg_do_chown=n' \
+        'bsd_games_cfg_other_cflags="-O2 -w -D__dead="' > config.params \
+    && ./configure > /dev/null && make > /dev/null \
+    && strip hunt/hunt/hunt hunt/huntd/huntd \
+    && sed -n '2,30s/^ \* \{0,1\}//p' hunt/hunt/hunt.c > LICENSE
+
 FROM docker.io/i386/alpine:3.21.0
 
 ENV KERNEL=virt
@@ -34,6 +66,9 @@ COPY --from=greed /src/greed /usr/bin/greed
 COPY --from=greed /src/COPYING /usr/share/licenses/greed/COPYING
 COPY --from=tetris /src/tetris /usr/bin/tetris
 COPY --from=tetris /src/LICENSE /usr/share/licenses/micro-tetris/LICENSE
+COPY --from=hunt /src/hunt/hunt/hunt /usr/bin/hunt
+COPY --from=hunt /src/hunt/huntd/huntd /usr/sbin/huntd
+COPY --from=hunt /src/LICENSE /usr/share/licenses/hunt/LICENSE
 # Its high score list (Alpine's package ships it the same way).
 RUN install -D -m 0664 /dev/null /var/games/tetris.scores
 

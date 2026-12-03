@@ -18,6 +18,8 @@ APORTS = "https://gitlab.alpinelinux.org/alpine/aports/-/tree"
 GREED_COMMIT = "79799d1ba4b1bbc30c13d2b6725ab5ce5dbc5c32"
 # Also built by image/Dockerfile, with image/micro-tetris-timer.patch.
 TETRIS = "1.4.0"
+# Also built by image/Dockerfile, with image/hunt-redraw.patch and image/hunt-no-prompts.patch.
+BSDGAMES = "2.17-35"
 
 
 def installed_packages(tar_path):
@@ -42,6 +44,7 @@ def main(tar_path, v86_license_path, out_path):
     packages = installed_packages(tar_path)
     greed_license = read_member(tar_path, "usr/share/licenses/greed/COPYING")
     tetris_license = read_member(tar_path, "usr/share/licenses/micro-tetris/LICENSE")
+    hunt_license = read_member(tar_path, "usr/share/licenses/hunt/LICENSE")
     with open(v86_license_path) as f:
         v86_license = f.read().strip()
 
@@ -108,6 +111,14 @@ def main(tar_path, v86_license_path, out_path):
         "drop timer on i386: image/micro-tetris-timer.patch in the repository below",
         "",
         tetris_license,
+        "",
+        "hunt (/usr/bin/hunt, /usr/sbin/huntd), from the BSD games collection",
+        "License: BSD-3-Clause",
+        f"Source: the bsd-games 2.17 Linux port with Debian's patches (bsdgames {BSDGAMES}),",
+        "http://deb.debian.org/debian/pool/main/b/bsdgames/, with",
+        "image/hunt-redraw.patch and image/hunt-no-prompts.patch in the repository below",
+        "",
+        hunt_license,
         "",
         "",
         "5. PlayTerminal's own files in the image",

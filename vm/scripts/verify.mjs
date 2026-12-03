@@ -4,7 +4,8 @@
 //  3. the launcher is READY again and runs "24 80 robots", which draws its board;
 //  4. Ctrl-C ends robots with END, the launcher is READY again (once), and runs the
 //     next line;
-//  5. every Game's Command in ../games/*.toml is installed;
+//  5. every Game's Command in ../games/*.toml is installed, and so are hunt and huntd; hunt
+//     alone reaches a game against its own huntd with no keys pressed;
 //  6. tetris keeps drawing with no input: its drop timer fires, so the pieces fall;
 //  7. Ctrl-D does not make adventure loop on end of input;
 //  8. every Playground's Command in ../playgrounds/*.toml starts a shell that runs a line
@@ -127,6 +128,24 @@ const found = await launch(
 );
 if (found.includes("MISSING")) fail(`Commands not in the VM Image: ${JSON.stringify(found)}`);
 console.log(`every Game's Command is installed (${programs.join(", ")}): ok at ${secs()}`);
+
+// hunt, for the multiplayer Game (image/hunt-*.patch): with loopback up and no other VM, it
+// starts its own huntd and reaches the maze with no keys pressed (no team prompt, no menu).
+const huntd = await launch(
+  "24 80 test -x /usr/bin/hunt && test -x /usr/sbin/huntd && echo HAS-HUNT",
+);
+if (!huntd.includes("HAS-HUNT")) fail("hunt or huntd is not in the VM Image");
+await launch("24 80 ip link set lo up; hunt -n verify", async (mark) => {
+  await until(() => serial.slice(mark).includes("verify"), "hunt to reach the maze");
+  await sleep(500);
+  const s = serial.slice(mark);
+  if (/team|Pick one/i.test(s)) fail(`hunt asked something: ${JSON.stringify(s.slice(-300))}`);
+  // Ctrl-C asks "Really quit?"
+  emulator.serial0_send("\x03");
+  await until(() => serial.slice(mark).includes("Really quit"), "hunt to ask about quitting");
+  emulator.serial0_send("y");
+});
+console.log(`hunt and huntd are installed, and hunt reaches a game alone: ok at ${secs()}`);
 
 // Micro Tetris drops pieces from a SIGALRM timer (see image/micro-tetris-timer.patch).
 await launch("24 80 tetris", async (mark) => {

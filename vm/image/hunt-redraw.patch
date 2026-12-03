@@ -1,0 +1,14 @@
+hunt's server sends READY, which makes the client refresh its curses screen, only to the
+player who just typed: the others don't see anyone move until they press a key. Refresh
+before waiting for input or the server.
+
+--- a/hunt/hunt/playit.c
++++ b/hunt/hunt/playit.c
+@@ -253,6 +253,7 @@
+ 	set[1].events = POLLIN;
+ 
+ one_more_time:
++	refresh();
+ 	do {
+ 		errno = 0;
+ 		nfds = poll(set, 2, INFTIM);
