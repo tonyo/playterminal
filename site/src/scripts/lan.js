@@ -11,6 +11,8 @@
  * Command). Broadcasts and multicasts (ARP, hunt looking for a game) go to every peer
  * whose channel is open; a frame for a player goes to that player's channel; anything else
  * is dropped, as is any frame for a channel that isn't open or has over 1 MiB waiting.
+ * Coming in, a frame from player n's channel must have n's MAC address as its source, so
+ * no player can pass their frames off as another's; any other frame is dropped.
  *
  * The connections are set up over `signaling`, in the rooms Worker's messages
  * (rooms/README.md): Lan sends offer, answer and candidate (with `to`) and reads them (with
@@ -82,7 +84,14 @@ export class Lan {
   }) {
     Object.assign(this, { slot, emulator, signaling, iceServers, onLink, RTC: RTCPeerConnection });
     this.links = new Map(); // slot -> { slot, state, pc, dc, cid, retried, timer }
-    this.stats = { sent: 0, received: 0, unknown: 0, notOpen: 0, overBuffered: 0 };
+    this.stats = {
+      sent: 0,
+      received: 0,
+      unknown: 0,
+      notOpen: 0,
+      overBuffered: 0,
+      wrongSender: 0,
+    };
     this.waiters = new Set();
     this.closed = false;
     this.onFrame = (frame) => this.send(frame);
@@ -113,9 +122,16 @@ export class Lan {
     }
   }
 
-  receive(data) {
+  // A frame from `link`'s channel: only with that player's MAC address as its source (bytes
+  // 6–11), which also rules out anything too short to be an Ethernet frame.
+  receive(link, data) {
+    const frame = new Uint8Array(data);
+    if (frame.length < 14 || slotOf(frame.subarray(6, 12)) !== link.slot) {
+      this.stats.wrongSender++;
+      return;
+    }
     this.stats.received++;
-    this.emulator.bus.send('net0-receive', new Uint8Array(data));
+    this.emulator.bus.send('net0-receive', frame);
   }
 
   // --- links -------------------------------------------------------------------------
@@ -172,7 +188,7 @@ export class Lan {
     const current = () => !this.closed && this.links.get(link.slot) === link && link.pc === pc;
     dc.onopen = () => current() && this.opened(link, pc);
     dc.onclose = () => current() && this.lost(link);
-    dc.onmessage = (e) => current() && this.receive(e.data);
+    dc.onmessage = (e) => current() && this.receive(link, e.data);
     pc.onicecandidate = (e) => {
       if (e.candidate && current()) {
         this.signal({ type: 'candidate', to: link.slot, cid, candidate: e.candidate.toJSON() });

@@ -58,6 +58,9 @@ async (page) => {
   async function ping(p, ip) {
     // The shell is up once the setup ran and the Command started.
     await p.waitForFunction(() => window.serial.includes('# '), null, { timeout: 120000 });
+    // The shell asks the terminal for the cursor position as it starts; typing before that
+    // settles loses the start of the line.
+    await p.waitForTimeout(1000);
     const mark = await p.evaluate(() => window.serial.length);
     await p.evaluate((ip) => window.tw.emulator.serial0_send(`ping -c 3 -W 2 ${ip}\n`), ip);
     try {

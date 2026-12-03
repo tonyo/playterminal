@@ -216,6 +216,28 @@ test("a frame from a peer goes to the guest's network card", async () => {
   assert.deepEqual(emulator.received[0][1], new Uint8Array(data));
 });
 
+test("a frame without its sender's MAC address as the source is dropped", async () => {
+  const { lan, emulator } = await connected();
+  const from = (src, dst = 3) => {
+    const f = frame(dst);
+    f.set(src, 6);
+    return f.buffer;
+  };
+  // On player 1's channel: from 1, to 3 or to everyone, goes in.
+  pcs[0].channel.onmessage({ data: from([2, 0, 0, 0, 0, 1]) });
+  pcs[0].channel.onmessage({ data: from([2, 0, 0, 0, 0, 1], BROADCAST) });
+  // Passing as player 2, as the guest's own address, as an outside card, or too short: not.
+  pcs[0].channel.onmessage({ data: from([2, 0, 0, 0, 0, 2]) });
+  pcs[0].channel.onmessage({ data: from([2, 0, 0, 0, 0, 3]) });
+  pcs[0].channel.onmessage({ data: from([0x52, 0x54, 0, 0x12, 0x34, 0x56]) });
+  pcs[0].channel.onmessage({ data: new Uint8Array([2, 0, 0, 0, 0, 3, 2, 0, 0, 0, 0, 1]).buffer });
+  // Player 2's own frames, on player 2's channel, go in.
+  pcs[1].channel.onmessage({ data: from([2, 0, 0, 0, 0, 2]) });
+  assert.equal(emulator.received.length, 3);
+  assert.equal(lan.stats.received, 3);
+  assert.equal(lan.stats.wrongSender, 4);
+});
+
 // --- links -----------------------------------------------------------------------------
 
 test('the higher slot offers, on a negotiated unordered channel without retransmits', async () => {
