@@ -1,52 +1,117 @@
-# playterminal
+<div align="center">
 
-PlayTerminal is an attempt to bring old-school console gaming back to life. The idea is to create a library of games you can play in a terminal and give an opportunity to run them, ehmm, without a terminal, i.e. right in your browser.
+<img src="site/src/assets/play_logo.png" alt="PlayTerminal logo" width="150">
 
-Deployed instance: https://playtermin.al
+# PlayTerminal
 
-Games run in the visitor's browser, in the [v86](https://github.com/copy/v86) emulator
-on an Alpine Linux VM Image built in [`vm/`](vm/README.md).
+**Old-school console games, no terminal required.**
 
+[**Play now at playtermin.al →**](https://playtermin.al)
 
-### Getting started
+[![CI](https://github.com/tonyo/playterminal/actions/workflows/ci.yml/badge.svg)](https://github.com/tonyo/playterminal/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Dependencies: Docker (with buildx) and [mise](https://mise.jdx.dev).
-`mise tasks` lists the tasks.
+</div>
 
-The site is static: [`site/`](site/README.md) is an Astro project that
-renders every page at build time from the Games, one TOML file per Game in
-[`games/`](games/README.md), and the Playgrounds (VMs that aren't Games, such
-as a Linux shell), one TOML file each in [`playgrounds/`](playgrounds/README.md).
-Play (Start, for a Playground) runs the Command in v86 inside the browser:
-nothing runs on the server. The whole site ships as one nginx image,
-`tonyo/playterminal`, built by `Dockerfile` and `docker-bake.hcl`: the VM
-Image and Snapshot (built from `vm/` and verified in the build), the site
-(built and tested in the build), and the nginx config in `nginx/site.conf`.
-Two things run elsewhere, as Cloudflare Workers: [`proxy/`](proxy/README.md) serves
-Alpine's package repositories with CORS headers, so `apk` works in the Alpine Linux with
-HTTP Playground; [`rooms/`](rooms/README.md) lets the players of a multiplayer Game find
-each other. Deploy them with `mise run proxy:deploy` and `mise run rooms:deploy`.
+PlayTerminal is an attempt to bring console gaming back to life: a library of terminal games
+that you can run right in your browser. Each game runs on an Alpine Linux VM inside the
+[v86](https://github.com/copy/v86) emulator, on your own machine. No server runs your game.
 
-1. Run `mise install && mise run setup`: it installs the tools, the npm
-   dependencies and the git pre-commit hooks (Biome for the JS and CSS in
-   `biome.jsonc`, ruff, file checks).
+## What you can play
 
-2. Build the image and serve it on http://localhost:8090: `mise run up`
-   (the first build takes a few minutes; later ones reuse the Docker cache).
-   `mise run smoke` checks it over HTTP, `mise run down` stops it.
+| Game | What it is |
+|---|---|
+| [Adventure](https://playtermin.al/game/adventure/) | Colossal Cave, the original text adventure |
+| [Greed](https://playtermin.al/game/greed/) | Eat as much of the board as you can before you get stuck |
+| [Hangman](https://playtermin.al/game/hangman/) | Guess the word, letter by letter |
+| [Hunt](https://playtermin.al/game/hunt/) | A maze shoot-out for up to 4 players |
+| [NetHack](https://playtermin.al/game/nethack/) | The classic roguelike |
+| [Robots](https://playtermin.al/game/robots/) | Trick the robots into crashing into each other |
+| [Tetris](https://playtermin.al/game/tetris/) | Falling blocks |
 
-3. Work on the pages with live reload: `mise run site:dev`. It serves the
-   VM files from `vm/out/`; build them once with `mise run vm:build`.
+There are also two **playgrounds**, if you just want a shell:
 
-4. Run the tests: `mise run test`. Run every pre-commit hook on all files:
-   `mise run lint`.
+- [Alpine Linux](https://playtermin.al/playground/linux/): a root shell, without a network.
+- [Alpine Linux with HTTP](https://playtermin.al/playground/linux-http/): the same, with
+  HTTP(S) access to sites that allow CORS, and a working `apk add`.
 
-Deploy: CI publishes every master commit that passes as
-`ghcr.io/tonyo/playterminal:latest` and `:sha-<commit>`, for amd64 and arm64; the server
-runs it with `docker-compose.yaml`. `docker buildx bake` builds it locally as
-`tonyo/playterminal`.
+## How it works
 
-Dependency updates: npm (`site/`, `vm/`, `proxy/`, `rooms/`) only installs releases at least 7
-days old (`min-release-age` in `.npmrc`), and so does mise
-(`minimum_release_age`). The base images in `Dockerfile` are pinned by
+The site is static. The browser downloads the emulator, a VM image and a snapshot of the
+booted VM, then starts the game's command.
+
+In multiplayer games each player runs their own VM, and the VMs' network cards are connected
+to each other over WebRTC.
+
+| Directory | What's inside |
+|---|---|
+| [`site/`](site/README.md) | The website, built with Astro |
+| [`vm/`](vm/README.md) | The VM image, its snapshot and the HTTPS interceptor |
+| [`games/`](games/README.md) | One TOML file per game |
+| [`playgrounds/`](playgrounds/README.md) | One TOML file per playground |
+| [`proxy/`](proxy/README.md) | Cloudflare Worker that makes `apk` work in the browser |
+| [`rooms/`](rooms/README.md) | Cloudflare Worker that helps multiplayer players find each other |
+| `nginx/`, `Dockerfile` | Packaging: the whole site ships as one nginx image |
+
+## Development
+
+You need [Docker](https://docs.docker.com/get-docker/) (with buildx) and
+[mise](https://mise.jdx.dev).
+
+### Quick start
+
+```sh
+mise install && mise run setup   # tools, npm dependencies, git hooks
+mise run up                      # build the image, serve it on http://localhost:8090
+```
+
+The first build takes a few minutes. Later builds reuse the Docker cache.
+
+### Working on the pages
+
+```sh
+mise run vm:build   # once: build the VM files into vm/out/
+mise run site:dev   # live reload on http://localhost:4321
+```
+
+### Common tasks
+
+| Command | What it does |
+|---|---|
+| `mise run test` | Build and test the site, test both Workers |
+| `mise run lint` | Run all pre-commit hooks on all files |
+| `mise run smoke` | Check the running container over HTTP |
+| `mise run down` | Stop the local container |
+| `mise tasks` | List every task |
+
+### Adding a game
+
+1. Install the program in [`vm/image/Dockerfile`](vm/image/Dockerfile).
+2. Add `games/<slug>.toml` (the [format](games/README.md) is short). Set `displayed = true`
+   to list it on the games page.
+3. Run `mise run vm:build`, which also checks that the game's command is in the VM image.
+
+## Deployment
+
+**Site.** CI publishes every `master` commit that passes as
+`ghcr.io/tonyo/playterminal:latest` and `:sha-<commit>`, for amd64 and arm64. The server runs
+it with [`docker-compose.yaml`](docker-compose.yaml). To build the image locally (as
+`tonyo/playterminal`), run `mise run image`.
+
+**Workers.** These are deployed separately:
+
+```sh
+mise run proxy:deploy
+mise run rooms:deploy   # first time: see rooms/README.md
+```
+
+## Dependency updates
+
+npm and mise only install releases that are at least 7 days old (`min-release-age` in
+`.npmrc`, `minimum_release_age` in `mise.toml`). Base images in `Dockerfile` are pinned by
 digest.
+
+## License
+
+[MIT](LICENSE). The software inside the VM image and the emulator keep their own licenses,
+listed on the site's [licenses page](https://playtermin.al/licenses/).
