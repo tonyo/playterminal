@@ -1,0 +1,19 @@
+// The rooms Worker (README.md): `mise run rooms:dev`, `mise run rooms:deploy`.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "playterminal-rooms",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-23",
+  "workers_dev": true,
+  // One Room per room code. SQLite-backed: the only kind the free plan has.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // Per IP (CF-Connecting-IP), counted per Cloudflare location. The namespace ids are this
+  // account's own numbering, any integer unique among its rate limiters.
+  "ratelimits": [
+    { "name": "CREATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "JOIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }
+  ],
+  // TURN_KEY_ID and TURN_KEY_API_TOKEN are secrets (README.md); without them, STUN only.
+  "observability": { "enabled": true }
+}

@@ -15,12 +15,12 @@ python = "3.14.10"
 [env]
 # The static site (site/) is built with Astro; don't send Astro usage telemetry.
 ASTRO_TELEMETRY_DISABLED = "1"
-# Nor Wrangler usage metrics (proxy/).
+# Nor Wrangler usage metrics (proxy/, rooms/).
 WRANGLER_SEND_METRICS = "false"
 
 [tasks.setup]
 description = "Install the locked npm dependencies and the git pre-commit hooks"
-depends = ["site:install", "vm:install", "proxy:install"]
+depends = ["site:install", "vm:install", "proxy:install", "rooms:install"]
 run = "pre-commit install"
 
 [tasks.lint]
@@ -28,8 +28,8 @@ description = "Run the pre-commit hooks (Biome, ruff, YAML/JSON/TOML checks, whi
 run = "pre-commit run --all-files"
 
 [tasks.test]
-description = "Build the static site and run its tests, and test the apk proxy"
-depends = ["site:test", "proxy:test"]
+description = "Build the static site and run its tests, and test the apk proxy and the rooms Worker"
+depends = ["site:test", "proxy:test", "rooms:test"]
 
 # The whole image.
 
@@ -124,4 +124,29 @@ run = "npx wrangler dev --port 8787"
 description = "Deploy the apk proxy to Cloudflare (run `npx wrangler login` in proxy/ first)"
 depends = ["proxy:install", "proxy:test"]
 dir = "proxy"
+run = "npx wrangler deploy"
+
+# The rooms Worker (rooms/): a Cloudflare Worker that lets the players of a multiplayer Game
+# find each other and open WebRTC connections, and hands out TURN credentials.
+
+[tasks."rooms:install"]
+description = "Install rooms/'s locked npm dependencies (Wrangler)"
+dir = "rooms"
+run = "npm ci --no-fund --no-audit"
+
+[tasks."rooms:test"]
+description = "Test the rooms Worker's rules (no network)"
+dir = "rooms"
+run = "node --test"
+
+[tasks."rooms:dev"]
+description = "Run the rooms Worker locally on http://localhost:8788 (STUN only, no TURN secrets)"
+depends = ["rooms:install"]
+dir = "rooms"
+run = "npx wrangler dev --port 8788"
+
+[tasks."rooms:deploy"]
+description = "Deploy the rooms Worker to Cloudflare (first: rooms/README.md's checklist)"
+depends = ["rooms:install", "rooms:test"]
+dir = "rooms"
 run = "npx wrangler deploy"

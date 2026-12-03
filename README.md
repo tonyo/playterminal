@@ -22,9 +22,10 @@ nothing runs on the server. The whole site ships as one nginx image,
 `tonyo/playterminal`, built by `Dockerfile` and `docker-bake.hcl`: the VM
 Image and Snapshot (built from `vm/` and verified in the build), the site
 (built and tested in the build), and the nginx config in `nginx/site.conf`.
-One thing runs elsewhere: [`proxy/`](proxy/README.md), a Cloudflare Worker that serves
+Two things run elsewhere, as Cloudflare Workers: [`proxy/`](proxy/README.md) serves
 Alpine's package repositories with CORS headers, so `apk` works in the Alpine Linux with
-HTTP Playground; deploy it with `mise run proxy:deploy`.
+HTTP Playground; [`rooms/`](rooms/README.md) lets the players of a multiplayer Game find
+each other. Deploy them with `mise run proxy:deploy` and `mise run rooms:deploy`.
 
 1. Run `mise install && mise run setup`: it installs the tools, the npm
    dependencies and the git pre-commit hooks (Biome for the JS and CSS in
@@ -43,7 +44,7 @@ HTTP Playground; deploy it with `mise run proxy:deploy`.
 Deploy: `docker buildx bake` builds `tonyo/playterminal`; push it, and the
 server runs it with `docker-compose.yaml`.
 
-Dependency updates: npm (`site/`, `vm/`, `proxy/`) only installs releases at least 7
+Dependency updates: npm (`site/`, `vm/`, `proxy/`, `rooms/`) only installs releases at least 7
 days old (`min-release-age` in `.npmrc`), and so does mise
 (`minimum_release_age`). The base images in `Dockerfile` are pinned by
 digest.

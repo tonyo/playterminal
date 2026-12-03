@@ -1,0 +1,8 @@
+{
+  "name": "playterminal-rooms",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "4.167.0"
+  }
+}
