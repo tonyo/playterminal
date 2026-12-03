@@ -1,8 +1,9 @@
-# Production: one nginx container serving the whole site. Build and push the image with
-# `docker buildx bake` (docker-bake.hcl); `mise run up` runs it locally.
+# Production: one nginx container serving the whole site. CI publishes the image to GHCR on
+# every master push that passes (.github/workflows/ci.yml); `mise run up` builds and runs it
+# locally as tonyo/playterminal.
 services:
   playterminal:
-    image: tonyo/playterminal
+    image: ghcr.io/tonyo/playterminal:latest
     pull_policy: always
     x-ports:
       - playtermin.al:80/https

@@ -25,7 +25,7 @@ jobs:
   # The whole image (docker-bake.hcl): VM Image, Snapshot and its verify, site build and
   # tests, nginx. The VM stages come from the gha cache unless vm/ changed. A push to master
   # also publishes it, once the smoke test passes, as ghcr.io/tonyo/playterminal:latest and
-  # :sha-<commit>.
+  # :sha-<commit>, for amd64 and arm64 (the smoke test runs the amd64 one).
   image:
     runs-on: ubuntu-latest
     permissions:
@@ -71,7 +71,8 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # The same build again, all from the cache: only the push is new.
+      # The same build again, from the cache, plus arm64's nginx stage (Dockerfile: only the
+      # last stage is per platform).
       - name: Publish the image
         if: env.PUBLISH == 'true'
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
@@ -82,5 +83,6 @@ jobs:
             cwd://${{ steps.meta.outputs.bake-file }}
           push: true
           set: |
+            playterminal.platform=linux/amd64,linux/arm64
             guest.cache-from=type=gha,scope=guest
             playterminal.cache-from=type=gha,scope=playterminal

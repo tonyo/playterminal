@@ -41,9 +41,10 @@ each other. Deploy them with `mise run proxy:deploy` and `mise run rooms:deploy`
 4. Run the tests: `mise run test`. Run every pre-commit hook on all files:
    `mise run lint`.
 
-Deploy: `docker buildx bake` builds `tonyo/playterminal`; push it, and the
-server runs it with `docker-compose.yaml`. CI also publishes every master commit that
-passes as `ghcr.io/tonyo/playterminal:latest` and `:sha-<commit>`.
+Deploy: CI publishes every master commit that passes as
+`ghcr.io/tonyo/playterminal:latest` and `:sha-<commit>`, for amd64 and arm64; the server
+runs it with `docker-compose.yaml`. `docker buildx bake` builds it locally as
+`tonyo/playterminal`.
 
 Dependency updates: npm (`site/`, `vm/`, `proxy/`, `rooms/`) only installs releases at least 7
 days old (`min-release-age` in `.npmrc`), and so does mise

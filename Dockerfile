@@ -7,13 +7,17 @@
 # image. The site and VM stages don't depend on each other, so BuildKit builds them in
 # parallel, and editing a Game's or Playground's TOML only re-runs the checks and the site,
 # not the Snapshot.
+#
+# Every stage but the last runs on the build machine's platform ($BUILDPLATFORM): their output
+# is the same files for any platform. Only nginx is per platform, so CI's amd64 and arm64
+# images share one build, and the arm64 one needs no emulation (its stage runs nothing).
 
 ARG NODE_IMAGE=node:24.22.3-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
 ARG PYTHON_IMAGE=python:3.14.10-slim@sha256:22eafb370920ad8b429e0aec3fff433e0669968519f5d60469d83729c138b28b
 ARG GO_IMAGE=golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280
 ARG NGINX_IMAGE=nginx:1.30.7-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3
 
-FROM ${NODE_IMAGE} AS node
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS node
 
 # ---- VM Image and Snapshot (vm/) ----
 
@@ -24,7 +28,7 @@ COPY vm/package.json vm/package-lock.json ./
 RUN npm ci --no-fund --no-audit
 
 # Python for v86's image tools, node for the Snapshot scripts.
-FROM ${PYTHON_IMAGE} AS vm-tools
+FROM --platform=$BUILDPLATFORM ${PYTHON_IMAGE} AS vm-tools
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 RUN pip install --no-cache-dir --root-user-action=ignore zstandard==0.25.0
 # The BIOS files and image tools from copy/v86 (BSD-2-Clause) at 315b2b0, the commit npm
@@ -60,7 +64,7 @@ RUN cp node_modules/v86/build/libv86.js node_modules/v86/build/v86.wasm \
 
 # HTTPS for network = "fetch" (vm/tls/): the TLS interceptor as WebAssembly, Go's
 # wasm_exec.js to run it, and Go's license for THIRD-PARTY.txt.
-FROM ${GO_IMAGE} AS vm-tls
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS vm-tls
 WORKDIR /src/tls
 COPY vm/tls/go.mod vm/tls/main.go ./
 ENV GOOS=js GOARCH=wasm CGO_ENABLED=0
