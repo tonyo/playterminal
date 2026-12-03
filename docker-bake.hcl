@@ -17,9 +17,14 @@ target "_with-guest" {
   contexts = { guest = "target:guest" }
 }
 
+# The image's tags. CI's docker/metadata-action replaces this target with its own, for
+# ghcr.io/tonyo/playterminal (.github/workflows/ci.yml).
+target "docker-metadata-action" {
+  tags = ["tonyo/playterminal"]
+}
+
 target "playterminal" {
-  inherits = ["_with-guest"]
-  tags     = ["tonyo/playterminal"]
+  inherits = ["_with-guest", "docker-metadata-action"]
 }
 
 target "vm-out" {
