@@ -32,6 +32,13 @@
  * downloads: Go code in a Worker, off this page's main thread. It writes its
  * CA certificate into the guest before the launch, for the Command to trust.
  *
+ * In a multiplayer Game the window connects the card to the other players' VMs
+ * instead, over WebRTC (Lan, lan.js). Before the Command it runs the guest's network
+ * setup for the player's slot (MAC and IP addresses, host name), then holds the Command
+ * until every link to a player already in the room is open or failed, for at most
+ * SETTLE_MS: hunt looks for a game once, when it starts, and a player it can't reach yet
+ * would end up in a game of their own.
+ *
  * Each emulator runs in its own hidden iframe, removed on close. With several
  * V86 instances created one after another in one page (v86 0.5.473), each
  * new guest stalls for a while after the Snapshot is restored, and the stall
@@ -42,6 +49,7 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import '../styles/terminal-styles.css';
+import { Lan, setupLine } from './lan.js';
 
 // The network backends a Playground can ask for. The card's type must stay
 // ne2k, the card in the Snapshot.
@@ -53,6 +61,9 @@ const COLS = 80;
 
 // The pause before a finished Game starts again.
 const RESTART_DELAY_MS = 1000;
+
+// The longest a multiplayer Game's first Command waits for the links to the other players.
+const SETTLE_MS = 15000;
 
 // The site's own font (base-styles.css), so the window has the same size on every system.
 // Glyphs it lacks come from the fallbacks.
@@ -213,6 +224,8 @@ export class TerminalWindow {
    *   command      the Game's Command
    *   refreshCode  a key code sent after each launch, or null
    *   network      'fetch' to connect the guest's network card, or null
+   *   lan          for a multiplayer Game, instead of network: the Lan options
+   *                { slot, signaling, iceServers, peers, onLink } (lan.js)
    *   onProgress   download-progress events while the Snapshot loads
    *   onOpen       the window is shown and the Game launched
    *   onError      the emulator could not start (the window then closes)
@@ -239,6 +252,9 @@ export class TerminalWindow {
     this.launched = false; // a Command is running
     this.tail = ''; // the last bytes from ttyS0, to spot END and READY
     this.markers = null; // END and READY, from config.mjs
+    this.lan = null;
+    // The guest's network setup, run before the first Command in a multiplayer Game.
+    this.setup = options.lan ? setupLine(options.lan.slot) : null;
     this.restartTimer = null;
     this.tracking = null;
     this.start().catch((err) => this.fail(err));
@@ -269,6 +285,7 @@ export class TerminalWindow {
       disable_mouse: true,
     });
     this.emulator = emulator;
+    if (this.options.lan) this.lan = new Lan({ ...this.options.lan, emulator });
     if (this.options.onProgress)
       emulator.add_listener('download-progress', this.options.onProgress);
     emulator.add_listener('serial0-output-byte', (byte) => this.output(String.fromCharCode(byte)));
@@ -492,8 +509,8 @@ export class TerminalWindow {
     this.launched = true;
     // Ctrl-U first: it drops anything typed while no Game was running, so the
     // launcher reads just this line.
-    this.emulator.serial0_send(`\x15${ROWS} ${COLS} ${this.options.command}\n`);
-    if (this.options.refreshCode) {
+    this.emulator.serial0_send(`\x15${ROWS} ${COLS} ${this.setup ?? this.options.command}\n`);
+    if (this.options.refreshCode && !this.setup) {
       this.emulator.serial0_send(String.fromCharCode(this.options.refreshCode));
     }
   }
@@ -508,10 +525,16 @@ export class TerminalWindow {
         this.tail = '';
       }
     } else if (this.tail.endsWith(ready)) {
-      // The Game ended and the launcher waits for a line: start the next one.
       this.tail = '';
       this.launched = true; // ignore output until the launch
-      this.restartTimer = setTimeout(() => this.launch(), RESTART_DELAY_MS);
+      if (this.setup) {
+        // The network is set up: start the Command once the links are.
+        this.setup = null;
+        this.lan.whenSettled(SETTLE_MS).then(() => this.closed || this.launch());
+      } else {
+        // The Game ended and the launcher waits for a line: start the next one.
+        this.restartTimer = setTimeout(() => this.launch(), RESTART_DELAY_MS);
+      }
     }
   }
 
@@ -528,6 +551,7 @@ export class TerminalWindow {
     cancelAnimationFrame(this.refitFrame);
     window.removeEventListener('resize', this.onViewportResize);
     this.stopTracking();
+    this.lan?.close();
     this.element?.remove();
     const frame = this.frame;
     if (this.emulator) {

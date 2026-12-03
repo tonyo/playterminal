@@ -17,7 +17,10 @@
       "!rooms/.wrangler",
       "!site/node_modules",
       "!site/dist",
-      "!site/.astro"
+      "!site/.astro",
+      // A bare function for the Playwright MCP's browser_run_code: Biome would end it with a
+      // semicolon, which that tool can't run.
+      "!site/test/browser/*.drive.js"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
