@@ -206,6 +206,10 @@ async function join(code, name = "alice", resume) {
   };
 }
 
+// The Worker logs the failures some tests cause on purpose: keep them out of the test output,
+// and return the mock so the test can check what was logged.
+const quiet = (t) => t.mock.method(console, "error", () => {});
+
 const ctxOf = (code) => rooms.get(code).ctx;
 // Moves the clock and runs the Room's alarm if it is due.
 async function wait(code, ms) {
@@ -257,7 +261,8 @@ test("answers the preflight for POST /rooms, and refuses other methods", async (
   assert.equal((await call("/rooms/ABCDEF")).status, 426); // not a WebSocket
 });
 
-test("says unavailable when the Durable Object can't be reached (out of quota)", async () => {
+test("says unavailable when the Durable Object can't be reached (out of quota)", async (t) => {
+  const logged = quiet(t);
   env.ROOMS.get = () => ({
     fetch: async () => {
       throw new Error("Exceeded allowed volume of requests in Durable Objects free tier.");
@@ -269,6 +274,10 @@ test("says unavailable when the Durable Object can't be reached (out of quota)",
   const ws = (await call("/rooms/ABCDEF?name=a", { headers: { Upgrade: "websocket" } })).webSocket;
   assert.deepEqual(ws.received, [{ type: "error", code: "unavailable" }]);
   assert.equal(ws.closed.code, 4503);
+  assert.deepEqual(
+    logged.mock.calls.map((c) => c.arguments[0]),
+    ["create:", "join:"],
+  );
 });
 
 // --- joining -------------------------------------------------------------------------------
@@ -327,7 +336,8 @@ test("refuses an unknown room, a bad code and a bad name", async () => {
   assert.equal(turnCalls.length, 0);
 });
 
-test("falls back to STUN only without TURN secrets, or when the TURN API fails", async () => {
+test("falls back to STUN only without TURN secrets, or when the TURN API fails", async (t) => {
+  const logged = quiet(t);
   const code = await create();
   turnFails = true;
   const a = await join(code, "alice");
@@ -336,6 +346,10 @@ test("falls back to STUN only without TURN secrets, or when the TURN API fails",
   const b = await join(code, "bob");
   assert.deepEqual(b.welcome.iceServers, [{ urls: "stun:stun.cloudflare.com:3478" }]);
   assert.equal(turnCalls.length, 1);
+  assert.deepEqual(
+    logged.mock.calls.map((c) => c.arguments[0]),
+    ["TURN credentials:"],
+  );
 });
 
 // --- relaying ------------------------------------------------------------------------------

@@ -21,7 +21,8 @@ mise run vm:build     # build and verify in Docker, then write the result to out
 mise run vm:verify    # restore out/'s Snapshot in node; check the launcher, `robots`,
                       # that every Command in ../games/*.toml is installed and that
                       # every ../playgrounds/*.toml starts a shell, with
-                      # HTTP and HTTPS for network = "fetch"
+                      # HTTP and HTTPS for network = "fetch"; then hunt across
+                      # three VMs on a network like the page's
 ```
 
 The stages, in order:
@@ -32,9 +33,10 @@ The stages, in order:
 | `vm-image` | tars the guest's files and runs `scripts/convert-image.sh`: `fs.json`, `rootfs-flat/`, `THIRD-PARTY.txt` |
 | `vm-state` | `scripts/build-state.mjs` cold-boots it in node and saves the Snapshot |
 | `vm-tls` (Go) | builds `tls/` to `tls.wasm`, the HTTPS interceptor (below) |
-| `vm-verify` | adds the HTTPS files, `scripts/stamp.mjs` names files by hash, then `scripts/verify.mjs` (also `mise run vm:verify`) |
+| `vm-verify` | adds the HTTPS files, `scripts/stamp.mjs` names files by hash, then `scripts/verify.mjs` and `scripts/verify-multiplayer.mjs` (also `mise run vm:verify`) |
 
-Only `vm-verify` reads the Games and Playgrounds, and only `vm-tls` and `vm-verify` read
+Only `vm-verify` reads the Games and Playgrounds (and `../site/src/scripts/lan.js`, for the
+three VMs' network setup), and only `vm-tls` and `vm-verify` read
 `tls/`, so editing them doesn't rebuild the Snapshot. CI builds the whole image on every
 push, with the stages cached.
 

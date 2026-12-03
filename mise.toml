@@ -96,10 +96,10 @@ docker buildx bake -f docker-bake.hcl vm-out
 """
 
 [tasks."vm:verify"]
-description = "Restore vm/out's Snapshot in node and check the launcher, robots and every Command"
+description = "Restore vm/out's Snapshot in node and check the launcher, robots, every Command, and hunt across three VMs"
 depends = ["vm:install"]
 dir = "vm"
-run = "node scripts/verify.mjs"
+run = ["node scripts/verify.mjs", "node scripts/verify-multiplayer.mjs"]
 
 # The apk proxy (proxy/): a Cloudflare Worker that serves Alpine's package repositories with
 # CORS headers, so apk works in Alpine Linux with HTTP.

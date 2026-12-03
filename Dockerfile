@@ -76,7 +76,8 @@ RUN test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; } \
          cat "$(go env GOROOT)/LICENSE"; } > /out/THIRD-PARTY.txt
 
 # Add the HTTPS files, name the files config.mjs names by content hash, restore the Snapshot
-# and check the launcher, robots, every Game's Command and every Playground, HTTPS included.
+# and check the launcher, robots, every Game's Command and every Playground, HTTPS included,
+# then hunt across three VMs.
 FROM vm-state AS vm-verify
 COPY --from=vm-tls /out/tls.wasm /out/wasm_exec.js out/
 COPY vm/tls/intercept.mjs out/tls.mjs
@@ -89,6 +90,10 @@ COPY games/*.toml /src/games/
 COPY playgrounds/*.toml /src/playgrounds/
 COPY vm/scripts/verify.mjs scripts/
 RUN node scripts/verify.mjs
+# hunt across three VMs, set up the way the page's LAN (site/src/scripts/lan.js) sets them up.
+COPY site/src/scripts/lan.js /src/site/src/scripts/
+COPY vm/scripts/verify-multiplayer.mjs scripts/
+RUN node scripts/verify-multiplayer.mjs
 
 # The verified VM files alone: `docker buildx bake vm-out` (`mise run vm:build`).
 FROM scratch AS vm-out
