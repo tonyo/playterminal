@@ -5,8 +5,8 @@
 # Build with `docker buildx bake` (docker-bake.hcl): it supplies the `guest` context, the
 # i386 VM Image built from vm/image/Dockerfile. A failed vm-verify or site test fails the
 # image. The site and VM stages don't depend on each other, so BuildKit builds them in
-# parallel, and editing a Game's or Playground's TOML only re-runs vm-verify and site, not
-# the Snapshot.
+# parallel, and editing a Game's or Playground's TOML only re-runs the checks and the site,
+# not the Snapshot.
 
 ARG NODE_IMAGE=node:24.22.3-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
 ARG PYTHON_IMAGE=python:3.14.10-slim@sha256:22eafb370920ad8b429e0aec3fff433e0669968519f5d60469d83729c138b28b
@@ -75,10 +75,8 @@ RUN test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; } \
          printf 'Source: https://go.dev/dl/\nLicense: BSD-3-Clause\n\n'; \
          cat "$(go env GOROOT)/LICENSE"; } > /out/THIRD-PARTY.txt
 
-# Add the HTTPS files, name the files config.mjs names by content hash, restore the Snapshot
-# and check the launcher, robots, every Game's Command and every Playground, HTTPS included,
-# then hunt across three VMs.
-FROM vm-state AS vm-verify
+# Add the HTTPS files and name the files config.mjs names by content hash.
+FROM vm-state AS vm-stamped
 COPY --from=vm-tls /out/tls.wasm /out/wasm_exec.js out/
 COPY vm/tls/intercept.mjs out/tls.mjs
 COPY vm/tls/worker.mjs out/tls-worker.mjs
@@ -86,14 +84,24 @@ RUN --mount=type=bind,from=vm-tls,source=/out/THIRD-PARTY.txt,target=/tmp/go-thi
     cat /tmp/go-third-party.txt >> out/THIRD-PARTY.txt
 COPY vm/scripts/stamp.mjs scripts/
 RUN node scripts/stamp.mjs
+
+# hunt across three VMs, set up the way the page's LAN (site/src/scripts/lan.js) sets them up.
+# In parallel with vm-verify, and re-run only when hunt's Game, lan.js or the check change.
+FROM vm-stamped AS vm-verify-multiplayer
+COPY games/hunt.toml /src/games/
+COPY site/src/scripts/lan.js /src/site/src/scripts/
+COPY vm/scripts/verify-multiplayer.mjs scripts/
+RUN node scripts/verify-multiplayer.mjs && touch /verified
+
+# Restore the Snapshot and check the launcher, robots, every Game's Command and every
+# Playground, HTTPS included. The last step waits for vm-verify-multiplayer, so whatever uses
+# vm-verify's files has passed both checks.
+FROM vm-stamped AS vm-verify
 COPY games/*.toml /src/games/
 COPY playgrounds/*.toml /src/playgrounds/
 COPY vm/scripts/verify.mjs scripts/
 RUN node scripts/verify.mjs
-# hunt across three VMs, set up the way the page's LAN (site/src/scripts/lan.js) sets them up.
-COPY site/src/scripts/lan.js /src/site/src/scripts/
-COPY vm/scripts/verify-multiplayer.mjs scripts/
-RUN node scripts/verify-multiplayer.mjs
+RUN --mount=type=bind,from=vm-verify-multiplayer,source=/verified,target=/tmp/verified true
 
 # The verified VM files alone: `docker buildx bake vm-out` (`mise run vm:build`).
 FROM scratch AS vm-out
@@ -114,15 +122,21 @@ RUN npx astro build && node --test
 # ---- Served files ----
 
 # gzip the text files next to the originals, for nginx's gzip_static. The Snapshot and
-# rootfs-flat/ are zstd already.
-FROM node AS compress
-COPY --from=site /src/site/dist/ /srv/playterminal/
+# rootfs-flat/ are zstd already. The VM files and the site are gzipped and copied apart, so
+# each is its own layer of the image: a site change leaves the VM layer (about 80 MB) as it is.
+FROM node AS compress-vm
 COPY --from=vm-verify /src/vm/out/ /srv/playterminal/v86/
 RUN find /srv/playterminal -path /srv/playterminal/v86/rootfs-flat -prune -o -type f \
       \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.mjs' -o -name '*.json' \
-         -o -name '*.svg' -o -name '*.txt' -o -name '*.wasm' -o -name '*.bin' \) \
-      -exec gzip -9 -k -n {} +
+         -o -name '*.svg' -o -name '*.txt' -o -name '*.wasm' -o -name '*.bin' \) -exec gzip -9 -k -n {} +
+
+FROM node AS compress-site
+COPY --from=site /src/site/dist/ /srv/playterminal/
+RUN find /srv/playterminal -type f \
+      \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.mjs' -o -name '*.json' \
+         -o -name '*.svg' -o -name '*.txt' -o -name '*.wasm' -o -name '*.bin' \) -exec gzip -9 -k -n {} +
 
 FROM ${NGINX_IMAGE}
 COPY nginx/site.conf /etc/nginx/conf.d/default.conf
-COPY --link --from=compress /srv/playterminal/ /srv/playterminal/
+COPY --link --from=compress-vm /srv/playterminal/ /srv/playterminal/
+COPY --link --from=compress-site /srv/playterminal/ /srv/playterminal/

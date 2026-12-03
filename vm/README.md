@@ -33,10 +33,12 @@ The stages, in order:
 | `vm-image` | tars the guest's files and runs `scripts/convert-image.sh`: `fs.json`, `rootfs-flat/`, `THIRD-PARTY.txt` |
 | `vm-state` | `scripts/build-state.mjs` cold-boots it in node and saves the Snapshot |
 | `vm-tls` (Go) | builds `tls/` to `tls.wasm`, the HTTPS interceptor (below) |
-| `vm-verify` | adds the HTTPS files, `scripts/stamp.mjs` names files by hash, then `scripts/verify.mjs` and `scripts/verify-multiplayer.mjs` (also `mise run vm:verify`) |
+| `vm-stamped` | adds the HTTPS files; `scripts/stamp.mjs` names files by hash |
+| `vm-verify-multiplayer` | `scripts/verify-multiplayer.mjs`: hunt across three VMs, in parallel with `vm-verify` |
+| `vm-verify` | `scripts/verify.mjs`, then waits for `vm-verify-multiplayer` (both: `mise run vm:verify`) |
 
-Only `vm-verify` reads the Games and Playgrounds (and `../site/src/scripts/lan.js`, for the
-three VMs' network setup), and only `vm-tls` and `vm-verify` read
+Only the two checks read the Games and Playgrounds (and `vm-verify-multiplayer` reads
+`../site/src/scripts/lan.js`, for the three VMs' network setup), and only `vm-tls` and `vm-stamped` read
 `tls/`, so editing them doesn't rebuild the Snapshot. CI builds the whole image on every
 push, with the stages cached.
 
