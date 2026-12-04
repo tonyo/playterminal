@@ -11,7 +11,7 @@ import sys
 import tarfile
 
 ALPINE = "3.21"
-V86_COMMIT = "315b2b0b758703ef0e6cc7b4088d6068f83f3c20"
+V86_COMMIT = "3d290f2fcdde31e41a70374fc87fc6ba19bc6849"
 SEABIOS = "rel-1.16.2"
 APORTS = "https://gitlab.alpinelinux.org/alpine/aports/-/tree"
 # Built from source by image/Dockerfile; keep in step with its GREED_COMMIT.
@@ -62,7 +62,7 @@ def main(tar_path, v86_license_path, out_path):
         "1. v86 emulator (libv86.js, v86.wasm)",
         "-------------------------------------",
         "",
-        "npm v86@0.5.473, built from https://github.com/copy/v86/tree/" + V86_COMMIT,
+        "npm v86@0.5.494, built from https://github.com/copy/v86/tree/" + V86_COMMIT,
         "License: BSD-2-Clause",
         "",
         v86_license,

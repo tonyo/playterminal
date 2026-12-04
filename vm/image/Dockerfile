@@ -1,5 +1,5 @@
-# Based on v86's tools/docker/alpine/Dockerfile (at commit 315b2b0, the source of
-# npm v86@0.5.473). Changes: games instead of nodejs, no networking script,
+# Based on v86's tools/docker/alpine/Dockerfile (at commit 3d290f2, the source of
+# npm v86@0.5.494). Changes: games instead of nodejs, no networking script,
 # a launcher instead of a login shell on ttyS0.
 
 ARG ALPINE_IMAGE=docker.io/i386/alpine:3.21.0@sha256:7b0f18085272db228a5b32fd67f4de1e9690bfae60990971bdb0a324347e2401

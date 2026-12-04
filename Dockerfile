@@ -31,9 +31,9 @@ RUN npm ci --no-fund --no-audit
 FROM --platform=$BUILDPLATFORM ${PYTHON_IMAGE} AS vm-tools
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 RUN pip install --no-cache-dir --root-user-action=ignore zstandard==0.25.0
-# The BIOS files and image tools from copy/v86 (BSD-2-Clause) at 315b2b0, the commit npm
-# v86@0.5.473 was built from.
-ARG V86_RAW=https://raw.githubusercontent.com/copy/v86/315b2b0b758703ef0e6cc7b4088d6068f83f3c20
+# The BIOS files and image tools from copy/v86 (BSD-2-Clause) at 3d290f2, the commit npm
+# v86@0.5.494 was built from.
+ARG V86_RAW=https://raw.githubusercontent.com/copy/v86/3d290f2fcdde31e41a70374fc87fc6ba19bc6849
 ADD --chmod=644 --checksum=sha256:73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98 \
     ${V86_RAW}/bios/seabios.bin /src/vm/upstream/
 ADD --chmod=644 --checksum=sha256:a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880 \
