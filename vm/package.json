@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "v86": "0.5.494"
+    "v86": "https://github.com/tonyo/v86/releases/download/0.5.494-tonyo.1/v86-0.5.494-tonyo.1.tgz"
   }
 }

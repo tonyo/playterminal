@@ -64,7 +64,7 @@ third under 1 s) by the time the user makes a request.
 
 | File | What |
 |---|---|
-| `libv86-<hash>.js`, `v86-<hash>.wasm` | emulator, from npm `v86@0.5.494` |
+| `libv86-<hash>.js`, `v86-<hash>.wasm` | emulator, from [tonyo/v86](https://github.com/tonyo/v86) release `0.5.494-tonyo.1`: copy/v86 at `3d290f2` (npm `v86@0.5.494`) plus fixes, branch `main-my` |
 | `seabios-<hash>.bin`, `vgabios-<hash>.bin` | BIOS files |
 | `fs-<hash>.json`, `rootfs-flat/` | the VM Image as v86 9p-over-HTTP (index + sha256-named zstd blobs, fetched on demand) |
 | `state-<hash>.bin.zst` | the Snapshot |
@@ -89,5 +89,6 @@ const emulator = new V86({ ...v86Options("./out/"), initial_state: { url: snapsh
   its own stage), and a launcher on ttyS0 (`image/playterminal-launcher`) in place of a login
   shell.
 - The BIOS files and v86's `fs2json.py` / `copy-to-sha256.py` are downloaded from
-  [copy/v86](https://github.com/copy/v86) (BSD-2-Clause) at commit `3d290f2`, the source of
-  npm `v86@0.5.494`, and checked against pinned sha256 sums (`ADD --checksum` in the root `Dockerfile`).
+  [tonyo/v86](https://github.com/tonyo/v86) (BSD-2-Clause) at the commit the emulator release
+  was built from (the same files as copy/v86 `3d290f2`), and checked against pinned sha256
+  sums (`ADD --checksum` in the root `Dockerfile`).

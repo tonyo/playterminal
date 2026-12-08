@@ -32,7 +32,7 @@ const t0 = Date.now();
 const secs = () => `${((Date.now() - t0) / 1000).toFixed(2)} s`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// node boots npm v86; the page loads the libv86.js that config.mjs names instead.
+// node boots the v86 package; the page loads the libv86.js that config.mjs names instead.
 if (!existsSync(libv86Url(out))) {
   console.error(`FAIL: config.mjs names ${libv86Url(out)}, which is missing`);
   process.exit(1);

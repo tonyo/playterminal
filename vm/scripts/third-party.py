@@ -11,7 +11,9 @@ import sys
 import tarfile
 
 ALPINE = "3.21"
-V86_COMMIT = "3d290f2fcdde31e41a70374fc87fc6ba19bc6849"
+# tonyo/v86 (branch main-my) at release 0.5.494-tonyo.1: copy/v86 3d290f2 plus fixes.
+# Keep in step with V86_RAW in the root Dockerfile and the URL in vm/package.json.
+V86_COMMIT = "6360eba76db7e5439559c2a0babc113248b96d56"
 SEABIOS = "rel-1.16.2"
 APORTS = "https://gitlab.alpinelinux.org/alpine/aports/-/tree"
 # Built from source by image/Dockerfile; keep in step with its GREED_COMMIT.
@@ -62,7 +64,8 @@ def main(tar_path, v86_license_path, out_path):
         "1. v86 emulator (libv86.js, v86.wasm)",
         "-------------------------------------",
         "",
-        "npm v86@0.5.494, built from https://github.com/copy/v86/tree/" + V86_COMMIT,
+        "v86 0.5.494-tonyo.1, built from https://github.com/tonyo/v86/tree/" + V86_COMMIT,
+        "(https://github.com/copy/v86 at 3d290f2 plus fixes)",
         "License: BSD-2-Clause",
         "",
         v86_license,
@@ -72,7 +75,7 @@ def main(tar_path, v86_license_path, out_path):
         "----------------------------------",
         "",
         f"SeaBIOS {SEABIOS} and SeaVGABIOS, as built and shipped by v86 in its bios/ directory:",
-        f"https://github.com/copy/v86/tree/{V86_COMMIT}/bios",
+        f"https://github.com/tonyo/v86/tree/{V86_COMMIT}/bios",
         "License: LGPL-3.0",
         f"Source: https://github.com/coreboot/seabios/tree/{SEABIOS}",
         "",
