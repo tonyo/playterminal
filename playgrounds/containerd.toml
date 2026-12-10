@@ -1,0 +1,9 @@
+name = "containerd"
+command = "playterminal-containerd"
+description = """
+A root shell on Alpine Linux with [containerd](https://containerd.io) running, and its command-line client `ctr`. One image is installed, BusyBox; there is no network, so nothing else can be pulled.
+
+- `ctr images ls` lists the images.
+- `ctr run --rm -t docker.io/library/busybox:1.37.0 demo sh` starts a container and a shell in it: look at `ps`, `hostname` and `ls /` inside, then `exit`.
+- `ctr run -d docker.io/library/busybox:1.37.0 sleeper sleep 600` runs one in the background; `ctr tasks ls`, `ctr tasks kill sleeper` and `ctr containers rm sleeper` manage it.
+"""

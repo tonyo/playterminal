@@ -57,11 +57,20 @@ RUN url=http://deb.debian.org/debian/pool/main/b/bsdgames \
     && strip hunt/hunt/hunt hunt/huntd/huntd \
     && sed -n '2,30s/^ \* \{0,1\}//p' hunt/hunt/hunt.c > LICENSE
 
+# The containerd Playground's one container image: BusyBox 1.37.0 for linux/386 (the VM
+# can't pull images: registries don't allow CORS), as an OCI archive that `ctr images
+# import` reads. Pinned by the linux/386 manifest's digest.
+FROM ${ALPINE_IMAGE} AS busybox-image
+ARG BUSYBOX_IMAGE=docker.io/library/busybox@sha256:a88c21a22c5ddc9dada27459a93cfa69dd1d155578f8e8664d451854accb3e79
+RUN apk add --no-cache skopeo
+RUN skopeo copy docker://$BUSYBOX_IMAGE oci-archive:/busybox.tar:docker.io/library/busybox:1.37.0
+
 FROM ${ALPINE_IMAGE}
 
 ENV KERNEL=virt
-# bsd-games: adventure, robots and hangman; words-en: hangman's word list.
-ENV ADDPKGS="bsd-games nethack words-en ncurses-libs ncurses-terminfo-base"
+# bsd-games: adventure, robots and hangman; words-en: hangman's word list; containerd and
+# ctr (and runc) and crun for the containerd Playground.
+ENV ADDPKGS="bsd-games nethack words-en ncurses-libs ncurses-terminfo-base containerd containerd-ctr crun"
 
 RUN apk add --no-cache openrc alpine-base agetty alpine-conf linux-$KERNEL linux-firmware-none $ADDPKGS
 COPY --from=greed /src/greed /usr/bin/greed
@@ -73,6 +82,9 @@ COPY --from=hunt /src/hunt/huntd/huntd /usr/sbin/huntd
 COPY --from=hunt /src/LICENSE /usr/share/licenses/hunt/LICENSE
 # Its high score list (Alpine's package ships it the same way).
 RUN install -D -m 0664 /dev/null /var/games/tetris.scores
+COPY --from=busybox-image /busybox.tar /usr/share/playterminal/busybox.tar
+COPY --chmod=755 playterminal-containerd /usr/local/bin/playterminal-containerd
+COPY containerd-config.toml /etc/containerd/config.toml
 
 RUN sed -i 's/getty 38400 tty1/agetty --autologin root tty1 linux/' /etc/inittab
 # ttyS0 carries the Games: the launcher reads "<rows> <cols> <command>" lines.

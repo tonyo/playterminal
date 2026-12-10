@@ -1,0 +1,17 @@
+#!/bin/sh
+# The containerd Playground's Command: start containerd (once per VM), import the BusyBox
+# image, then a login shell. The page runs it again when the shell exits; the second time
+# containerd is already up.
+sock=/run/containerd/containerd.sock
+if [ ! -S $sock ]; then
+    echo "Starting containerd..."
+    modprobe overlay
+    grep -q ' /sys/fs/cgroup cgroup2 ' /proc/mounts || mount -t cgroup2 none /sys/fs/cgroup
+    # overlayfs can't put its upper layers on the VM's 9p root: keep containerd's state in RAM.
+    mkdir -p /var/lib/containerd
+    grep -q ' /var/lib/containerd ' /proc/mounts || mount -t tmpfs tmpfs /var/lib/containerd
+    containerd >/var/log/containerd.log 2>&1 &
+    until [ -S $sock ]; do sleep 0.2; done
+    ctr images import /usr/share/playterminal/busybox.tar >/dev/null
+fi
+exec env TERM=xterm-256color sh -l

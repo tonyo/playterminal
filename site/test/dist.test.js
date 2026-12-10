@@ -82,7 +82,7 @@ test('the playgrounds page lists every Playground, linking its page', () => {
   const names = [...html.matchAll(/<a href="\/playground\/[a-z0-9-]+\/">([^<]+)<\/a>/g)].map(
     (m) => m[1],
   );
-  assert.deepEqual(names, ['Alpine Linux', 'Alpine Linux with HTTP']);
+  assert.deepEqual(names, ['Alpine Linux', 'Alpine Linux with HTTP', 'containerd']);
   for (const file of readdirSync(playgrounds).filter((f) => f.endsWith('.toml'))) {
     const slug = file.replace('.toml', '');
     assert.ok(html.includes(`href="/playground/${slug}/"`), file);
