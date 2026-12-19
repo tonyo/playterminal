@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { allPlaygrounds } from '../lib/collection.js';
-import { playgroundUrl } from '../lib/games.js';
+import { playgroundKind, playgroundUrl } from '../lib/games.js';
 
 const playgrounds = await allPlaygrounds();
 ---
@@ -9,13 +9,25 @@ const playgrounds = await allPlaygrounds();
 <Base>
   <h1>Playgrounds</h1>
   <hr />
-  <p>Not games: virtual machines to poke around in, right in your browser.</p>
-  {
-    playgrounds.map((playground) => (
-      <p>
-        <a href={playgroundUrl(playground)}>{playground.data.name}</a>
-      </p>
-    ))
-  }
+  <p>
+    Not games: root shells on Alpine Linux 3.21, running in your browser. Nothing runs on our
+    server, and closing the window throws the VM away.
+  </p>
+  <ul class="entry-list entry-list-sessions">
+    {
+      playgrounds.map((playground) => (
+        <li>
+          <pre class="sample">{playground.data.sample.trimEnd()}</pre>
+          <div>
+            <h2>
+              <a href={playgroundUrl(playground)}>{playground.data.name}</a>
+            </h2>
+            <p class="entry-kind">{playgroundKind(playground)}</p>
+            <p>{playground.data.summary}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
   {playgrounds.length === 0 && 'No playgrounds.'}
 </Base>

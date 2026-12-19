@@ -8,6 +8,7 @@ import {
   gameConfig,
   gameKind,
   gameUrl,
+  playgroundKind,
   playgroundUrl,
 } from '../src/lib/games.js';
 import { jsonScript } from '../src/lib/json-script.js';
@@ -28,6 +29,14 @@ test('the games page lists only displayed Games, by name ignoring case', () => {
 test("a Game's kind is its genre, and the most players for a multiplayer Game", () => {
   assert.equal(gameKind(game('robots', { genre: 'strategy' })), 'strategy');
   assert.equal(gameKind(game('hunt', { genre: 'action', players: 4 })), 'action, up to 4 players');
+});
+
+test("a Playground's kind is what its network does", () => {
+  assert.equal(playgroundKind({ id: 'linux', data: {} }), 'no network');
+  assert.equal(
+    playgroundKind({ id: 'linux-http', data: { network: 'fetch' } }),
+    'network: HTTP and HTTPS',
+  );
 });
 
 test('byName keeps every Game', () => {

@@ -16,18 +16,18 @@ const screenshot = (game: { id: string }) =>
 <Base>
   <h1>All games</h1>
   <hr />
-  <ul class="game-list">
+  <ul class="entry-list">
     {
       games.map((game) => {
         const shot = screenshot(game);
         return (
           <li>
-            {shot ? <Image class="game-thumb" src={shot} width={160} alt="" /> : <span class="game-thumb" />}
+            {shot ? <Image class="entry-thumb" src={shot} width={160} alt="" /> : <span class="entry-thumb" />}
             <div>
               <h2>
                 <a href={gameUrl(game)}>{game.data.name}</a>
               </h2>
-              <p class="game-kind">{gameKind(game)}</p>
+              <p class="entry-kind">{gameKind(game)}</p>
               <p>{game.data.summary}</p>
             </div>
           </li>

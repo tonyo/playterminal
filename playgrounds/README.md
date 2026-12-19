@@ -8,6 +8,11 @@ the Games.
 name = "Alpine Linux"     # the title on the playgrounds page and the Playground's page
 command = "sh -l"         # the shell command that starts it in the VM Image
 network = "fetch"         # connect the VM's network card to v86's fetch backend (optional)
+summary = "A root shell with BusyBox."   # one line on the playgrounds page
+sample = """
+localhost:~# cat /etc/alpine-release
+3.21.0
+"""                       # a few lines of a real session, on the playgrounds page
 description = """
 Markdown, shown on the Playground's page. Raw HTML is escaped.
 """
@@ -27,6 +32,7 @@ so the user's first one then takes about 1 s. Alpine Linux with HTTP also points
 `/etc/apk/repositories` at the apk proxy (`../proxy/`, a Cloudflare Worker), since the Alpine
 mirrors don't allow CORS.
 
-The playgrounds page lists every Playground by name. When its Command exits, the page
+The playgrounds page lists every Playground by name, with its sample session, what its network
+does, and its summary. When its Command exits, the page
 starts it again. `vm/scripts/verify.mjs` checks that every Command starts a shell that
 runs a line of input.

@@ -355,15 +355,16 @@ blockquote p:last-child {
   border-color: #8a6d3b;
 }
 
-/* The games page: each Game with a small screenshot, its kind and its summary. The whole
-   entry is the link: the name's link covers it. */
-.game-list {
+/* The games and playgrounds pages: each entry with a small picture (a Game's screenshot, a
+   Playground's sample session), its kind and its summary. The whole entry is the link: the
+   name's link covers it. */
+.entry-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.game-list li {
+.entry-list li {
   position: relative;
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
@@ -374,36 +375,36 @@ blockquote p:last-child {
   border-radius: 4px;
 }
 
-.game-list li:hover {
+.entry-list li:hover {
   background-color: #f5f5f5;
 }
 
-.game-list h2 {
+.entry-list h2 {
   margin: 0;
   font-size: 20px;
   font-weight: 500;
   line-height: 1.2;
 }
 
-.game-list h2 a::after {
+.entry-list h2 a::after {
   content: "";
   position: absolute;
   inset: 0;
 }
 
-.game-list li:focus-within {
+.entry-list li:focus-within {
   outline: 2px solid #337ab7;
 }
 
-.game-list p {
+.entry-list p {
   margin: 4px 0 0;
 }
 
-.game-kind {
+.entry-kind {
   color: #777;
 }
 
-.game-thumb {
+.entry-thumb {
   display: block;
   width: 100%;
   height: auto;
@@ -412,9 +413,37 @@ blockquote p:last-child {
   box-shadow: rgba(0, 0, 0, 0.4) 1px 1px 6px;
 }
 
+/* A Playground's sample session: a few lines of its terminal, as text, long lines wrapped
+   the way the terminal wraps them. */
+.entry-list-sessions li {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+
+.sample {
+  margin: 0;
+  padding: 8px 10px;
+  overflow: hidden;
+  font-family: "Droid Sans Mono", "DejaVu Sans Mono", monospace;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: #e5e5e5;
+  background-color: #000;
+  border: 0;
+  border-radius: 0;
+  box-shadow: rgba(0, 0, 0, 0.4) 1px 1px 6px;
+}
+
 @media (max-width: 600px) {
-  .game-list li {
+  .entry-list li {
     grid-template-columns: 96px minmax(0, 1fr);
     gap: 14px;
+  }
+
+  /* The sample needs its width: it goes above the text. */
+  .entry-list-sessions li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
   }
 }

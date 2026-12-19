@@ -1,5 +1,14 @@
 name = "Alpine Linux"
 command = "env TERM=xterm-256color sh -l"
+summary = "A root shell with BusyBox: ls, vi, top, awk. Break whatever you like."
+sample = """
+localhost:~# cat /etc/alpine-release
+3.21.0
+localhost:~# uname -sm
+Linux i686
+localhost:~# ls /bin | wc -l
+91
+"""
 description = """
 A root shell on Alpine Linux 3.21, running in your browser: nothing runs on our server, and nothing you do leaves your browser.
 

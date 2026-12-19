@@ -34,6 +34,11 @@ export function gameUrl(game) {
   return `/game/${game.id}/`;
 }
 
+// What a Playground's network does, as the playgrounds page shows it.
+export function playgroundKind(playground) {
+  return playground.data.network === 'fetch' ? 'network: HTTP and HTTPS' : 'no network';
+}
+
 export function playgroundUrl(playground) {
   return `/playground/${playground.id}/`;
 }

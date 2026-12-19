@@ -38,6 +38,9 @@ const playgrounds = defineCollection({
     .object({
       name: z.string().min(1),
       command: z.string().min(1),
+      // The playgrounds page shows the summary and the sample session.
+      summary: z.string().min(1),
+      sample: z.string().min(1),
       description: z.string().min(1),
       network: z.enum(['fetch']).optional(),
     })
