@@ -51,6 +51,51 @@ body {
   font-size: 20px;
 }
 
+.column-side img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Narrow screens: a small logo beside the links, so the page starts on the first screen. */
+@media (max-width: 991px) {
+  #page-content {
+    padding: 16px 16px 0;
+  }
+
+  .column-side,
+  .column-main {
+    padding: 0;
+  }
+
+  .column-side {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #eee;
+  }
+
+  .column-side img {
+    width: 72px;
+  }
+
+  .column-side br {
+    display: none;
+  }
+
+  #sidebar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+  }
+
+  #sidebar > div {
+    padding: 0;
+    font-size: 16px;
+  }
+}
+
 /* Text */
 
 h1,
@@ -149,13 +194,20 @@ blockquote p:last-child {
   margin-bottom: 0;
 }
 
-/* The ASCII-art logo on the main page. */
+/* The ASCII-art logo on the main page: 61 columns, at most 18px, smaller when the
+   column is narrower (a monospace character is about 0.6em wide). */
+.column-main {
+  container-type: inline-size;
+}
+
 .ascii-logo {
-  float: left;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
   border: none;
   background-color: white;
   font-weight: bold;
-  font-size: 18px;
+  font-size: min(18px, (100cqi - 20px) / 37);
 }
 
 /* A Game in play, on its page: a picture of the terminal window. */

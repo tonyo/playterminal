@@ -346,6 +346,8 @@ export class TerminalWindow {
     this.setTheme(savedTheme());
     this.setFontSize(savedFontSize());
     if (this.options.below) this.placeBelow(this.options.below);
+    // On a screen narrower than the window (a phone), start maximized: 80x24 fitted to it.
+    if (this.element.offsetWidth > document.documentElement.clientWidth) this.toggleMaximize();
     this.term.focus();
 
     this.launch();
