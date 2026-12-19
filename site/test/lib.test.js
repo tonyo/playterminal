@@ -6,6 +6,7 @@ import {
   checkSlugs,
   displayedGames,
   gameConfig,
+  gameKind,
   gameUrl,
   playgroundUrl,
 } from '../src/lib/games.js';
@@ -22,6 +23,11 @@ test('the games page lists only displayed Games, by name ignoring case', () => {
     displayedGames([robots, tetris, adventure]).map((g) => g.id),
     ['adventure', 'robots'],
   );
+});
+
+test("a Game's kind is its genre, and the most players for a multiplayer Game", () => {
+  assert.equal(gameKind(game('robots', { genre: 'strategy' })), 'strategy');
+  assert.equal(gameKind(game('hunt', { genre: 'action', players: 4 })), 'action, up to 4 players');
 });
 
 test('byName keeps every Game', () => {

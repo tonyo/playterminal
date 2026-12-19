@@ -24,6 +24,12 @@ export function displayedGames(games) {
   return byName(games.filter((game) => game.data.displayed));
 }
 
+// The kind of game, as the games page shows it: "strategy", "action, up to 4 players".
+export function gameKind(game) {
+  const { genre, players } = game.data;
+  return players ? `${genre}, up to ${players} players` : genre;
+}
+
 export function gameUrl(game) {
   return `/game/${game.id}/`;
 }

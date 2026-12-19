@@ -20,10 +20,16 @@ const games = defineCollection({
       command: z.string().min(1),
       description: z.string().min(1),
       displayed: z.boolean().default(false),
+      genre: z.string().min(1).optional(),
+      summary: z.string().min(1).optional(),
       refresh_code: z.number().int().optional(),
       players: z.number().int().min(2).max(4).optional(),
     })
-    .strict(),
+    .strict()
+    // The games page shows each displayed Game's genre and summary.
+    .refine((game) => !game.displayed || (game.genre && game.summary), {
+      message: 'a displayed Game needs a genre and a summary',
+    }),
 });
 
 const playgrounds = defineCollection({

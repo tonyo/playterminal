@@ -1,6 +1,8 @@
 name = "Robots"
 command = "robots"
 displayed = true
+genre = "strategy"
+summary = "Lure the robots into each other before they catch you."
 description = """
 The objective of the game is to SURVIVE. You must escape from a bunch of robots, which have been programmed with only a single objective: to kill the player.
 

@@ -1,6 +1,8 @@
 name = "Tetris"
 command = "tetris"
 displayed = true
+genre = "puzzle"
+summary = "Fill whole rows with falling pieces before the stack reaches the top."
 description = """
 All-time classic: a famous puzzle game that has been ported to nearly every toaster available. Tetriminos FTW!
 

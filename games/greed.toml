@@ -1,6 +1,8 @@
 name = "Greed"
 command = "greed"
 displayed = true
+genre = "puzzle"
+summary = "Eat as much of the number grid as you can before you box yourself in."
 description = """
 Greed is a strategy game: try to eat as much of the board as possible before munching yourself into a corner.
 

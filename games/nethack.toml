@@ -1,6 +1,8 @@
 name = "NetHack"
 command = "nethack"
 displayed = true
+genre = "roguelike"
+summary = "Dive into the dungeon for the Amulet of Yendor and live to bring it back."
 description = """
 [NetHack](https://www.nethack.org/) is a single-player roguelike video game originally released in 1987 with ASCII graphics. It is a descendant of an earlier game called Hack (1985), which is a descendant of Rogue (1980).
 

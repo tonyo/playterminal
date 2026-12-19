@@ -1,6 +1,8 @@
 name = "Adventure"
 command = "stty eof undef; adventure"  # at end of input, adventure loops forever
 displayed = true
+genre = "text adventure"
+summary = "Explore a cave, find its treasures and bring them back."
 description = """
 Colossal Cave Adventure is the original text adventure. Will Crowther wrote it in the mid-1970s, drawing on caving trips in Kentucky, and Don Woods expanded it in 1977. This version comes from the BSD games collection.
 

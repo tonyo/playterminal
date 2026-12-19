@@ -2,6 +2,8 @@ name = "Hunt"
 command = "hunt -n {name}"
 players = 4
 displayed = true
+genre = "action"
+summary = "Chase the other players through a maze with guns, grenades and mines."
 description = """
 The object of the game is to kill off the other players. There are no rooms, no treasures, and no monsters. Instead, you wander around a maze, find grenades, trip mines, and shoot down walls and players.
 

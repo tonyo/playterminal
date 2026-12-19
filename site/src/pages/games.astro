@@ -1,14 +1,39 @@
 ---
+import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import { allGames } from '../lib/collection.js';
-import { displayedGames, gameUrl } from '../lib/games.js';
+import { displayedGames, gameKind, gameUrl } from '../lib/games.js';
 
 const games = displayedGames(await allGames());
+// Each Game in play, as on its page: src/assets/screenshots/<slug>.png.
+const screenshots = import.meta.glob<{ default: ImageMetadata }>('../assets/screenshots/*.png', {
+  eager: true,
+});
+const screenshot = (game: { id: string }) =>
+  screenshots[`../assets/screenshots/${game.id}.png`]?.default;
 ---
 
 <Base>
   <h1>All games</h1>
   <hr />
-  {games.map((game) => <p><a href={gameUrl(game)}>{game.data.name}</a></p>)}
+  <ul class="game-list">
+    {
+      games.map((game) => {
+        const shot = screenshot(game);
+        return (
+          <li>
+            {shot ? <Image class="game-thumb" src={shot} width={160} alt="" /> : <span class="game-thumb" />}
+            <div>
+              <h2>
+                <a href={gameUrl(game)}>{game.data.name}</a>
+              </h2>
+              <p class="game-kind">{gameKind(game)}</p>
+              <p>{game.data.summary}</p>
+            </div>
+          </li>
+        );
+      })
+    }
+  </ul>
   {games.length === 0 && 'No games.'}
 </Base>

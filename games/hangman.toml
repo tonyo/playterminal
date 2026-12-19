@@ -1,6 +1,8 @@
 name = "Hangman"
 command = "hangman -d /usr/share/dict/american-english"
 displayed = true
+genre = "word game"
+summary = "Guess the word one letter at a time, before you run out of guesses."
 description = """
 The computer thinks of a word and the player tries to guess it by suggesting letters, within a certain number of guesses.
 
